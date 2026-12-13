@@ -1,0 +1,19 @@
+# Derleme çıktıları
+build/
+*.egg-info/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Algı verisi (git dışı, bkz. Faz 8)
+vision/data/
+
+# Düzenleyiciler / işletim sistemi
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

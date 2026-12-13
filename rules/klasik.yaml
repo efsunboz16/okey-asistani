@@ -1,0 +1,42 @@
+# Klasik Okey kural profili.
+# Her alan docs/kurallar.md içindeki bir maddeye karşılık gelir (bkz. madde 12).
+# Bu dosya ile engine/include/okey/rules.hpp içindeki varsayılanlar
+# sim/tests/test_rules_profile.py tarafından eşitlik açısından denetlenir.
+
+profil: klasik
+surum: 1
+
+dagitim:
+  baslayan_tas_sayisi: 15      # madde 3.1
+  diger_tas_sayisi: 14         # madde 3.1
+
+gruplar:
+  per_en_az: 3                 # madde 5.1
+  per_en_cok: 4                # madde 5.1
+  seri_en_az: 3                # madde 5.2
+  seri_12_13_1_gecerli: true   # madde 5.2
+
+hamle:
+  soldaki_tas_alinabilir: true          # madde 6.2
+  alinan_tas_ayni_tur_atilabilir: true  # madde 6.4
+  elden_bitis_gecerli: true             # madde 7.5
+
+cift:
+  cift_bitis_gecerli: true        # madde 7.4
+  cift_sayisi: 7                  # madde 7.4
+  okey_cift_tamamlayabilir: true  # madde 7.4
+
+gosterge:
+  gosterme_gecerli: true     # madde 8.1
+  gosterme_zamani: ilk_tur   # madde 8.2 (tek değer: ilk_tur)
+
+puanlama:
+  baslangic_puani: 20          # madde 9.1
+  normal_bitis: 2              # madde 9.2
+  okey_atarak_bitis: 4         # madde 9.2
+  cift_bitis: 4                # madde 9.2
+  okey_atarak_cift_bitis: 8    # madde 9.2
+  gosterge_gosterme: 1         # madde 9.3
+  oyun_sonu_esigi: 0           # madde 9.4
+
+deste_bitince: berabere        # madde 10.2 (tek değer: berabere)
