@@ -1,0 +1,19 @@
+{
+  "name": "okey-engine",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Okey Asistanı C++ motorunun React Native (JSI) bağlantısı",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "codegenConfig": {
+    "name": "OkeyEngineSpec",
+    "type": "modules",
+    "jsSrcsDir": "src",
+    "android": {
+      "javaPackageName": "com.okeyasistani.engine"
+    }
+  },
+  "peerDependencies": {
+    "react-native": "*"
+  }
+}
