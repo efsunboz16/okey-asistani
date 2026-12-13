@@ -8,6 +8,7 @@
 
 #include "okey/bots.hpp"
 #include "okey/game.hpp"
+#include "okey/hand_solver.hpp"
 #include "okey/rules.hpp"
 #include "okey/tile.hpp"
 #include "okey/version.hpp"
@@ -132,6 +133,70 @@ std::vector<Rng> seat_rngs(std::uint64_t bot_seed) {
   std::vector<Rng> out;
   for (int s = 0; s < kNumSeats; ++s) out.emplace_back(splitmix64(mix));
   return out;
+}
+
+// Python'dan gelen taş listesi -> sayaç (doğrulamalı).
+TileCounts counts_from_list(const std::vector<int>& tiles) {
+  TileCounts c{};
+  for (int t : tiles) {
+    if (!is_valid_tile(t)) throw py::value_error("taş 0..52 olmalı");
+    if (++c[t] > 2) throw py::value_error("bir taş tipinden en çok 2 olabilir");
+  }
+  return c;
+}
+
+Tile okey_arg(int okey) {
+  if (okey < 0 || okey >= kNumNormalTypes) throw py::value_error("okey normal bir taş (0..51) olmalı");
+  return static_cast<Tile>(okey);
+}
+
+const char* group_kind_name(GroupKind k) {
+  switch (k) {
+    case GroupKind::Per:
+      return "per";
+    case GroupKind::Seri:
+      return "seri";
+    case GroupKind::Cift:
+      return "cift";
+  }
+  return "?";
+}
+
+py::dict solution_to_dict(const HandSolution& s) {
+  py::list groups;
+  for (const auto& g : s.groups) {
+    py::list slots;
+    for (const auto& sl : g.slots) {
+      py::dict d;
+      d["value"] = static_cast<int>(sl.value);
+      d["tile"] = sl.tile >= 0 ? py::object(py::int_(sl.tile)) : py::object(py::none());
+      d["joker_only"] = sl.joker_only;
+      slots.append(d);
+    }
+    py::dict gd;
+    gd["kind"] = group_kind_name(g.kind);
+    gd["slots"] = slots;
+    gd["missing"] = g.missing();
+    groups.append(gd);
+  }
+  py::list layout;
+  for (const auto& block : rack_layout(s)) {
+    py::list b;
+    for (Tile t : block) b.append(static_cast<int>(t));
+    layout.append(b);
+  }
+  py::list leftovers;
+  for (Tile t : s.leftovers) leftovers.append(static_cast<int>(t));
+  py::dict d;
+  d["deficiency"] = s.deficiency;
+  d["deficiency_normal"] = s.deficiency_normal;
+  d["deficiency_pairs"] =
+      s.deficiency_pairs == kNoPairsPath ? py::object(py::none()) : py::object(py::int_(s.deficiency_pairs));
+  d["pairs_path"] = s.pairs_path;
+  d["groups"] = groups;
+  d["leftovers"] = leftovers;
+  d["rack_layout"] = layout;
+  return d;
 }
 
 }  // namespace
@@ -356,4 +421,49 @@ PYBIND11_MODULE(okey_engine, m) {
       py::arg("bot_specs"), py::arg("deals"), py::arg("rules") = py::none(),
       py::arg("check_invariants") = false, py::arg("max_turns") = 1000,
       "deals: (deal_seed, starting_seat, bot_seed) listesi. GIL bırakılır.");
+
+  // --- El çözücü (Katman 1) ---
+  m.def(
+      "solve_hand",
+      [](const std::vector<int>& hand, int okey, std::optional<RulesProfile> rules) {
+        return solution_to_dict(solve_hand(counts_from_list(hand), okey_arg(okey), rules_or_default(rules)));
+      },
+      py::arg("hand"), py::arg("okey"), py::arg("rules") = py::none(),
+      "14/15 taşlık elin eksik sayısı, hedef el grupları, artanlar ve ıstaka dizilimi");
+  m.def(
+      "deficiency",
+      [](const std::vector<int>& hand, int okey, std::optional<RulesProfile> rules) {
+        return deficiency(counts_from_list(hand), okey_arg(okey), rules_or_default(rules));
+      },
+      py::arg("hand"), py::arg("okey"), py::arg("rules") = py::none());
+  m.def(
+      "deficiencies",
+      [](const std::vector<std::vector<int>>& hands, const std::vector<int>& okeys,
+         std::optional<RulesProfile> rules) {
+        if (hands.size() != okeys.size()) throw py::value_error("hands ve okeys aynı uzunlukta olmalı");
+        std::vector<TileCounts> counts;
+        std::vector<Tile> ok;
+        for (std::size_t i = 0; i < hands.size(); ++i) {
+          counts.push_back(counts_from_list(hands[i]));
+          ok.push_back(okey_arg(okeys[i]));
+        }
+        RulesProfile r = rules_or_default(rules);
+        std::vector<int> out(hands.size());
+        {
+          py::gil_scoped_release release;
+          for (std::size_t i = 0; i < hands.size(); ++i) out[i] = deficiency(counts[i], ok[i], r);
+        }
+        return out;
+      },
+      py::arg("hands"), py::arg("okeys"), py::arg("rules") = py::none(),
+      "Toplu eksik sayısı (GIL bırakılır)");
+  m.def(
+      "improving_tiles",
+      [](const std::vector<int>& hand, int okey, std::optional<RulesProfile> rules) {
+        std::vector<int> out;
+        for (Tile t : improving_tiles(counts_from_list(hand), okey_arg(okey), rules_or_default(rules)))
+          out.push_back(t);
+        return out;
+      },
+      py::arg("hand"), py::arg("okey"), py::arg("rules") = py::none());
 }

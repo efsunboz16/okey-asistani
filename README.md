@@ -41,10 +41,27 @@ uv run python -m sim.arena --lineup random,random,random,random --deals 100000 -
 
 Bot tanımları: `random`, `greedy`, `greedy:<eşik>`, `humanlike`, `humanlike:<sıcaklık>:<hata>`.
 
+El çözücü (eksik sayısı, hedef gruplar, ilerleten taşlar, ıstaka dizilimi):
+
+```python
+import okey_engine as oe
+
+okey = oe.okey_from_gosterge(oe.make_tile(2, 9))  # gösterge siyah 9 → okey siyah 10
+sol = oe.solve_hand(hand, okey)  # hand: 14/15 taş kimliği listesi
+sol["deficiency"], sol["rack_layout"], oe.improving_tiles(hand14, okey)
+```
+
 Motor mikro kıyaslaması (C++ derlemesinden sonra):
 
 ```sh
-build/engine/Release/okey_bench 5000     # Linux/macOS: build/engine/okey_bench
+build/engine/Release/okey_bench 5000          # Linux/macOS: build/engine/okey_bench
+build/engine/Release/okey_bench 0 solver      # yalnızca el çözücü gecikmeleri
+```
+
+El çözücünün uzun doğrulaması (bağımsız referansla ~100.000 el):
+
+```sh
+OKEY_SOLVER_SCALE=280 build/engine/Release/okey_tests --gtest_filter='*NoLargerSubset*'
 ```
 
 Uygulama (Android): bkz. [app/README.md](app/README.md).

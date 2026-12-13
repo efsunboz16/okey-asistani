@@ -5,6 +5,7 @@
 #include "okey/hand.hpp"
 #include "okey/rng.hpp"
 #include "okey/win.hpp"
+#include "test_util.hpp"
 
 using namespace okey;
 
@@ -225,80 +226,16 @@ TEST(FinishOptions, MatchesWinTypeOnRandomHands) {
 
 // --- Özellik testi: rastgele kurulmuş kazanan eller ---
 
-namespace {
-
-// Fiziksel stok: her tipten 2, gösterge tipinden 1 (biri masada).
-struct Stock {
-  TileCounts left{};
-  Stock() {
-    for (auto& c : left) c = 2;
-    left[kGosterge] = 1;
-  }
-  // Etkin değer v için fiziksel taş al: okeyin değeri sahte okeyle temsil edilir.
-  bool take_value(Tile v, std::vector<Tile>& out) {
-    Tile phys = (v == kOkey) ? kFakeOkey : v;
-    if (left[phys] == 0) return false;
-    --left[phys];
-    out.push_back(phys);
-    return true;
-  }
-};
-
-bool random_group(Rng& rng, int size, Stock& stock, std::vector<Tile>& out) {
-  if (size <= 4 && rng.below(2) == 0) {  // per
-    int n = 1 + static_cast<int>(rng.below(13));
-    std::vector<int> colors = {0, 1, 2, 3};
-    rng.shuffle(colors);
-    for (int i = 0; i < size; ++i)
-      if (!stock.take_value(make_tile(static_cast<Color>(colors[i]), n), out)) return false;
-    return true;
-  }
-  // seri: başlangıç 1..(14-size+1); 14 = 1 (12-13-1)
-  int color = static_cast<int>(rng.below(4));
-  int start = 1 + static_cast<int>(rng.below(static_cast<std::uint32_t>(15 - size)));
-  if (start == 1 && start + size - 1 == 14) return false;
-  for (int p = start; p < start + size; ++p) {
-    int n = (p == 14) ? 1 : p;
-    if (!stock.take_value(make_tile(static_cast<Color>(color), n), out)) return false;
-  }
-  return true;
-}
-
-}  // namespace
-
 TEST(WinProperty, RandomlyBuiltWinningHandsAreRecognized) {
-  const std::vector<std::vector<int>> partitions = {
-      {3, 3, 4, 4}, {3, 3, 3, 5}, {4, 5, 5}, {3, 11}, {3, 4, 7}, {4, 4, 6}, {3, 3, 8}};
   Rng rng(2026);
   int built = 0;
   for (int iter = 0; iter < 20000 && built < 5000; ++iter) {
-    const auto& part = partitions[rng.below(static_cast<std::uint32_t>(partitions.size()))];
-    Stock stock;
+    test::Stock stock;
     std::vector<Tile> tiles;
-    bool ok = true;
-    for (int size : part) ok = ok && random_group(rng, size, stock, tiles);
-    if (!ok) continue;
-    // 0-2 taşı jokerle (fiziksel okey) değiştir.
-    int jokers = static_cast<int>(rng.below(3));
-    for (int j = 0; j < jokers && stock.left[kOkey] > 0; ++j) {
-      std::size_t idx = rng.below(static_cast<std::uint32_t>(tiles.size()));
-      if (tiles[idx] == kOkey) continue;
-      Tile old = tiles[idx];
-      ++stock.left[old];
-      --stock.left[kOkey];
-      tiles[idx] = kOkey;
-    }
+    if (!test::random_winning14(rng, 2, stock, tiles)) continue;
     // 15. taş: stokta kalan rastgele bir taş.
     Tile discard = kFakeOkey;
-    bool found = false;
-    for (int tries = 0; tries < 100 && !found; ++tries) {
-      Tile t = static_cast<Tile>(rng.below(kNumTileTypes));
-      if (stock.left[t] > 0) {
-        discard = t;
-        found = true;
-      }
-    }
-    if (!found) continue;
+    if (!test::random_stock_tile(rng, stock, discard)) continue;
     ++built;
     std::vector<Tile> hand = tiles;
     hand.push_back(discard);

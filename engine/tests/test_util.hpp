@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "okey/game.hpp"
+#include "okey/rng.hpp"
 
 namespace okey::test {
 
@@ -41,6 +42,77 @@ inline Game make_game(const std::vector<Tile>& seat0, const std::vector<Tile>& p
 inline std::vector<Tile> winning15() {
   return {T(S, 1),  T(S, 2),  T(S, 3),  T(M, 5),  T(Si, 5), T(K, 5),  T(S, 5), T(K, 7),
           T(K, 8),  T(K, 9),  T(K, 10), T(M, 11), T(M, 12), T(M, 13), T(K, 2)};
+}
+
+// --- Rastgele kazanan el üretimi (özellik testleri) ---
+
+// Fiziksel stok: her tipten 2, gösterge tipinden 1 (biri masada).
+struct Stock {
+  TileCounts left{};
+  Stock() {
+    for (auto& c : left) c = 2;
+    left[kGosterge] = 1;
+  }
+  // Etkin değer v için fiziksel taş al: okeyin değeri sahte okeyle temsil edilir.
+  bool take_value(Tile v, std::vector<Tile>& out) {
+    Tile phys = (v == kOkey) ? kFakeOkey : v;
+    if (left[phys] == 0) return false;
+    --left[phys];
+    out.push_back(phys);
+    return true;
+  }
+};
+
+inline bool random_group(Rng& rng, int size, Stock& stock, std::vector<Tile>& out) {
+  if (size <= 4 && rng.below(2) == 0) {  // per
+    int n = 1 + static_cast<int>(rng.below(13));
+    std::vector<int> colors = {0, 1, 2, 3};
+    rng.shuffle(colors);
+    for (int i = 0; i < size; ++i)
+      if (!stock.take_value(make_tile(static_cast<Color>(colors[i]), n), out)) return false;
+    return true;
+  }
+  // seri: başlangıç 1..(14-size+1); 14 = 1 (12-13-1)
+  int color = static_cast<int>(rng.below(4));
+  int start = 1 + static_cast<int>(rng.below(static_cast<std::uint32_t>(15 - size)));
+  if (start == 1 && start + size - 1 == 14) return false;
+  for (int p = start; p < start + size; ++p) {
+    int n = (p == 14) ? 1 : p;
+    if (!stock.take_value(make_tile(static_cast<Color>(color), n), out)) return false;
+  }
+  return true;
+}
+
+// Rastgele bitmiş 14'lük el (0..max_jokers taşı jokerle değiştirilmiş). Stok güncellenir.
+// Başarısız denemede false döner; çağıran yeniden dener.
+inline bool random_winning14(Rng& rng, int max_jokers, Stock& stock, std::vector<Tile>& tiles) {
+  static const std::vector<std::vector<int>> partitions = {
+      {3, 3, 4, 4}, {3, 3, 3, 5}, {4, 5, 5}, {3, 11}, {3, 4, 7}, {4, 4, 6}, {3, 3, 8}};
+  const auto& part = partitions[rng.below(static_cast<std::uint32_t>(partitions.size()))];
+  tiles.clear();
+  for (int size : part)
+    if (!random_group(rng, size, stock, tiles)) return false;
+  int jokers = static_cast<int>(rng.below(static_cast<std::uint32_t>(max_jokers + 1)));
+  for (int j = 0; j < jokers && stock.left[kOkey] > 0; ++j) {
+    std::size_t idx = rng.below(static_cast<std::uint32_t>(tiles.size()));
+    if (tiles[idx] == kOkey) continue;
+    ++stock.left[tiles[idx]];
+    --stock.left[kOkey];
+    tiles[idx] = kOkey;
+  }
+  return true;
+}
+
+// Stokta kalan rastgele bir fiziksel taş (yoksa false).
+inline bool random_stock_tile(Rng& rng, const Stock& stock, Tile& out) {
+  for (int tries = 0; tries < 200; ++tries) {
+    Tile t = static_cast<Tile>(rng.below(kNumTileTypes));
+    if (stock.left[t] > 0) {
+      out = t;
+      return true;
+    }
+  }
+  return false;
 }
 
 }  // namespace okey::test
