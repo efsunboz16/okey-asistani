@@ -39,7 +39,8 @@ uv run python -m sim.arena --lineup greedy,random,random,random --deals 5000 --w
 uv run python -m sim.arena --lineup random,random,random,random --deals 100000 --no-duplicate --check-invariants
 ```
 
-Bot tanımları: `random`, `greedy`, `greedy:<eşik>`, `humanlike`, `humanlike:<sıcaklık>:<hata>`.
+Bot tanımları: `random`, `greedy`, `greedy:<eşik>`, `humanlike`, `humanlike:<sıcaklık>:<hata>`,
+`enginev1`, `enginev1:<w1>:<w2>:<w3>:<alma_payı>`.
 
 El çözücü (eksik sayısı, hedef gruplar, ilerleten taşlar, ıstaka dizilimi):
 
@@ -51,11 +52,21 @@ sol = oe.solve_hand(hand, okey)  # hand: 14/15 taş kimliği listesi
 sol["deficiency"], sol["rack_layout"], oe.improving_tiles(hand14, okey)
 ```
 
+Görünmeyen taş takibi ve ilk karar motoru (Engine v1, gerekçe anahtarıyla):
+
+```python
+obs = game.observe(seat, True)  # olay akışıyla
+tracker = oe.Tracker.from_observation(obs)
+tracker.unseen(obs.hand)  # tip başına görünmeyen kopya sayısı
+d = oe.decide_v1(obs)  # {"action", "explanation_key", "deficiency", "ukeire", "discards"}
+```
+
 Motor mikro kıyaslaması (C++ derlemesinden sonra):
 
 ```sh
 build/engine/Release/okey_bench 5000          # Linux/macOS: build/engine/okey_bench
 build/engine/Release/okey_bench 0 solver      # yalnızca el çözücü gecikmeleri
+build/engine/Release/okey_bench 500 decision  # Engine v1 karar gecikmesi (500 oyun)
 ```
 
 El çözücünün uzun doğrulaması (bağımsız referansla ~100.000 el):

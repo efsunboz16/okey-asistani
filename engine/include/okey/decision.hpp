@@ -1,0 +1,76 @@
+#pragma once
+// Katman 2: ilk karar motoru (proje planı Faz 3, docs/kararlar/0004-faz3-karar-motoru.md).
+//
+// Kurallar ve el çözücü üzerine kurulu, aramasız karar fonksiyonu:
+//  - Bitirebiliyorsan en çok puanla bitir (okey atarak bitiş önce gelir).
+//  - Göstergeyi gösterebiliyorsan göster.
+//  - Atış: her aday için skor = -w1·eksik + w2·(ilerleten görünmeyen taş) - w3·tehlike.
+//  - Alma: soldaki taş eksik sayısını düşürüyorsa ya da (aynı eksikte) ilerleten
+//    görünmeyen taş sayısını en az `take_margin` artırıyorsa al; okeyi ve bitiren taşı hep al.
+//  - Okeyi asla atma.
+// Her karar arayüz için bir gerekçe anahtarı (explanation_key) taşır.
+
+#include <string>
+#include <vector>
+
+#include "okey/bots.hpp"
+#include "okey/tracker.hpp"
+
+namespace okey {
+
+struct EngineParams {
+  // Eksik sayısı baskın: ilerleten sayısı eksik büyüdükçe kendiliğinden artar (eksik 2'lik
+  // elde neredeyse her taş ilerletir), bu yüzden w1 ilerleten farkının alabileceği değerden büyük.
+  double w_deficiency = 100.0;  // w1: eksik sayısı başına
+  double w_ukeire = 1.0;        // w2: ilerleten görünmeyen taş başına
+  double w_danger = 1.0;        // w3: tehlike puanı başına
+  int take_margin = 6;          // aynı eksikte almak için gereken ek ilerleten görünmeyen taş
+  // Varsayılanlar Faz 3 arena taramasından (docs/raporlar/faz3.md).
+};
+
+// Bir atış adayının değerlendirmesi.
+struct DiscardEval {
+  Tile tile = 0;
+  int deficiency = 0;  // atıştan sonraki 14'lük elin eksik sayısı
+  int ukeire = -1;     // ilerleten görünmeyen taş sayısı; skor kazanamayacağı için hesaplanmadıysa -1
+  double danger = 0.0;
+  double score = 0.0;  // ukeire hesaplanmadıysa üst sınır
+};
+
+struct Decision {
+  Action action;
+  // Gerekçe anahtarları:
+  //   gosterge_goster, bitir_normal, bitir_okey_atarak, bitir_cift, bitir_okey_atarak_cift,
+  //   al_okey, al_bitiriyor, al_eksik_azaliyor, al_ilerleten_artiyor, al_zorunlu, cek_desteden,
+  //   at_en_az_eksik, at_ilerleten_en_cok, at_tehlikeden_kacin, at_zorunlu
+  std::string explanation_key;
+  int deficiency = -1;  // karardan sonraki elin eksik sayısı (bilinmiyorsa -1)
+  int ukeire = -1;      // karardan sonraki ilerleten görünmeyen taş sayısı (bilinmiyorsa -1)
+  std::vector<DiscardEval> discards;  // atış kararında tüm adaylar (en iyi skordan kötüye)
+};
+
+// Basit tehlike: sağdaki oyuncunun (benim atıklarımı alan) elinde olduğu bilinen
+// taşlarla bağ: aynı değer, aynı renkte 1 ya da 2 uzak, aynı sayı başka renk.
+double simple_danger(Tile tile, const Tracker& tracker, Tile okey, const RulesProfile& rules);
+
+// 15 taşlık elden atış adaylarını değerlendirir (okey yalnızca tek seçenekse aday olur).
+// candidates boşsa elin tüm tipleri adaydır.
+std::vector<DiscardEval> evaluate_discards(const TileCounts& hand15, Tile okey, const RulesProfile& rules,
+                                           const TileCounts& unseen, const Tracker& tracker,
+                                           const EngineParams& params, const std::vector<Tile>& candidates = {});
+
+Decision decide_v1(const Observation& obs, const Tracker& tracker, const EngineParams& params = {});
+
+// Arena botu: "enginev1" ya da "enginev1:w1:w2:w3:take_margin".
+class EngineBotV1 : public Bot {
+ public:
+  explicit EngineBotV1(EngineParams params = {}) : params_(params) {}
+  std::string name() const override { return "enginev1"; }
+  bool needs_events() const override { return true; }
+  Action act(const Observation& obs, Rng& rng) override;
+
+ private:
+  EngineParams params_;
+};
+
+}  // namespace okey

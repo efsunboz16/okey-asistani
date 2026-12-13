@@ -26,13 +26,17 @@ def play_python(
     max_turns: int = 1000,
     include_events: bool = False,
 ) -> oe.GameResult:
-    """Bir oyunu Python döngüsüyle oynatır. Aynı tohumlarla `oe.play_game` ile aynı sonucu verir."""
+    """Bir oyunu Python döngüsüyle oynatır. Aynı tohumlarla `oe.play_game` ile aynı sonucu verir.
+
+    Olay günlüğü, `include_events` açıksa ya da botun `needs_events` özelliği doğruysa verilir.
+    """
     if len(bots) != 4:
         raise ValueError("4 bot gerekli")
     game = oe.Game(rules, deal_seed, starting_seat, max_turns)
     rngs = oe.seat_rngs(bot_seed)
     while not game.finished:
         seat = game.turn_seat
-        action = bots[seat].act(game.observe(seat, include_events), rngs[seat])
+        wants_events = include_events or getattr(bots[seat], "needs_events", False)
+        action = bots[seat].act(game.observe(seat, wants_events), rngs[seat])
         game.apply(seat, action)
     return game.result

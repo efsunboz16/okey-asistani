@@ -13,6 +13,8 @@ class Bot {
  public:
   virtual ~Bot() = default;
   virtual std::string name() const = 0;
+  // true ise gözleme olay günlüğü eklenir (observe(seat, true)); takip yapan botlar için.
+  virtual bool needs_events() const { return false; }
   // obs.legal_actions içinden bir hamle seçer.
   virtual Action act(const Observation& obs, Rng& rng) = 0;
 };
@@ -52,7 +54,8 @@ class HumanLikeBot : public GreedyBot {
   double mistake_rate_;
 };
 
-// "random", "greedy", "greedy:<eşik>", "humanlike", "humanlike:<sıcaklık>:<hata>"
+// "random", "greedy", "greedy:<eşik>", "humanlike", "humanlike:<sıcaklık>:<hata>",
+// "enginev1", "enginev1:<w1>:<w2>:<w3>:<alma_payı>"
 std::unique_ptr<Bot> make_bot(const std::string& spec);
 
 // Bir taşın eldeki diğer taşlarla bağ skoru (yüksek = gruba yakın).

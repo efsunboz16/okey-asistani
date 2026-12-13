@@ -766,3 +766,62 @@ TEST(HandSolverProperty, NoLargerSubsetCompletes) {
   for (std::size_t i = 0; i < std::min<std::size_t>(failures.size(), 5); ++i) ADD_FAILURE() << failures[i];
   EXPECT_TRUE(failures.empty()) << failures.size() << " uyuşmazlık";
 }
+
+TEST(ImprovingWeight, EqualsWeightedImprovingTiles) {
+  Rng rng(37);
+  int checked = 0;
+  for (int i = 0; i < scaled(1500); ++i) {
+    TileCounts h;
+    if (!perturbed_hand(rng, static_cast<int>(rng.below(6)), false, h)) continue;
+    TileCounts w{};
+    for (int u = 0; u < kNumTileTypes; ++u) w[u] = static_cast<std::uint8_t>(rng.below(3));
+    int expected = 0;
+    for (Tile u : improving_tiles(h, kOkey, klasik())) expected += w[u];
+    int d = -1;
+    ASSERT_EQ(improving_weight(h, kOkey, klasik(), w, &d), expected) << "el: " << hand_str(h);
+    ASSERT_EQ(d, deficiency(h, kOkey, klasik()));
+    ++checked;
+  }
+  EXPECT_GT(checked, 1000);
+}
+
+namespace {
+
+// Süzgeç, eksik sayısı 15'lik elinkine eşit her atış için ilerleten ağırlığı değiştirmemeli.
+void expect_superset_exact(const TileCounts& h15, Tile okey, const RulesProfile& rules, const TileCounts& w,
+                           int& checked) {
+  const TileCounts mask = improving_superset(h15, okey, rules, w);
+  for (int u = 0; u < kNumTileTypes; ++u) ASSERT_LE(mask[u], w[u]);
+  const int d15 = deficiency(h15, okey, rules);
+  for (int x = 0; x < kNumTileTypes; ++x) {
+    if (h15[x] == 0) continue;
+    TileCounts h14 = h15;
+    --h14[x];
+    if (deficiency(h14, okey, rules) != d15) continue;
+    ASSERT_EQ(improving_weight(h14, okey, rules, mask), improving_weight(h14, okey, rules, w))
+        << "el: " << hand_str(h15) << " atılan: " << x;
+    ++checked;
+  }
+}
+
+}  // namespace
+
+TEST(ImprovingSuperset, KeepsWeightOfEveryBestDiscard) {
+  Rng rng(41);
+  int checked = 0;
+  for (int i = 0; i < scaled(300); ++i) {
+    TileCounts h;
+    if (!perturbed_hand(rng, static_cast<int>(rng.below(7)), true, h)) continue;
+    TileCounts w{};
+    for (int u = 0; u < kNumTileTypes; ++u) w[u] = static_cast<std::uint8_t>(1 + rng.below(2));
+    expect_superset_exact(h, kOkey, (i % 3 == 0) ? no_wrap() : klasik(), w, checked);
+    if (HasFatalFailure()) return;
+  }
+  for (const auto& [h, okey] : greedy_midgame_hands(scaled(300))) {
+    TileCounts w{};
+    for (auto& c : w) c = 1;
+    expect_superset_exact(h, okey, klasik(), w, checked);
+    if (HasFatalFailure()) return;
+  }
+  EXPECT_GT(checked, 1000);
+}

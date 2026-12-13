@@ -1,0 +1,303 @@
+#include "okey/decision.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <limits>
+
+#include "okey/hand_solver.hpp"
+
+namespace okey {
+
+namespace {
+
+// Gruplamadaki değer: okey -> -1 (joker), sahte okey -> okeyin değeri.
+int effective_value(Tile t, Tile okey) {
+  if (t == okey) return -1;
+  if (t == kFakeOkey) return okey;
+  return t;
+}
+
+// İki değer arasındaki bağ (tehlike için): aynı değer, aynı renkte komşu (12-13-1 dahil),
+// aynı renkte bir boşluklu, aynı sayı başka renk.
+double relation(int va, int vb, bool wrap) {
+  if (va == vb) return 1.0;
+  const int ca = va / kNumNumbers, cb = vb / kNumNumbers;
+  const int na = va % kNumNumbers + 1, nb = vb % kNumNumbers + 1;
+  if (ca != cb) return na == nb ? 1.0 : 0.0;
+  int d = std::abs(na - nb);
+  if (wrap) {
+    if (na == 1) d = std::min(d, 14 - nb);
+    if (nb == 1) d = std::min(d, 14 - na);
+  }
+  if (d == 1) return 1.0;
+  if (d == 2) return 0.5;
+  return 0.0;
+}
+
+bool has(const std::vector<Action>& acts, const Action& a) {
+  return std::find(acts.begin(), acts.end(), a) != acts.end();
+}
+
+std::string finish_key(WinType w) { return std::string("bitir_") + win_type_name(w); }
+
+// 15'lik elden atış adaylarının ilerleten görünmeyen taş sayısı. Eksik sayısı 15'lik elinkine
+// eşit olan ikinci adaydan itibaren ortak süzgeç (improving_superset) kullanılır: sonuç aynıdır,
+// denenecek taş tipi azalır.
+class UkeireCalc {
+ public:
+  UkeireCalc(const TileCounts& hand15, Tile okey, const RulesProfile& rules, const TileCounts& unseen)
+      : hand15_(hand15), okey_(okey), rules_(rules), unseen_(unseen), d15_(deficiency(hand15, okey, rules)) {}
+
+  int d15() const { return d15_; }
+
+  // x atılınca kalan 14'lük elin değeri; need > 0 ise need'e ulaşamayacağı anlaşılınca erken durur.
+  int operator()(Tile x, int dx, int need) {
+    TileCounts h14 = hand15_;
+    --h14[x];
+    const TileCounts* w = &unseen_;
+    if (dx == d15_ && ++best_calls_ >= 2) {
+      if (!has_mask_) {
+        mask_ = improving_superset(hand15_, okey_, rules_, unseen_);
+        has_mask_ = true;
+      }
+      w = &mask_;
+    }
+    return improving_weight(h14, okey_, rules_, *w, nullptr, need);
+  }
+
+ private:
+  const TileCounts& hand15_;
+  Tile okey_;
+  const RulesProfile& rules_;
+  const TileCounts& unseen_;
+  int d15_;
+  int best_calls_ = 0;
+  bool has_mask_ = false;
+  TileCounts mask_{};
+};
+
+}  // namespace
+
+double simple_danger(Tile tile, const Tracker& tracker, Tile okey, const RulesProfile& rules) {
+  const int v = effective_value(tile, okey);
+  if (v < 0) return 0.0;
+  const bool wrap = rules.gruplar.seri_12_13_1_gecerli;
+  const TileCounts& known = tracker.known_in_hand(right_of(tracker.seat()));
+  double score = 0.0;
+  for (int t = 0; t < kNumTileTypes; ++t) {
+    if (known[t] == 0) continue;
+    const int u = effective_value(static_cast<Tile>(t), okey);
+    if (u >= 0) score += known[t] * relation(v, u, wrap);
+  }
+  return score;
+}
+
+namespace {
+
+std::vector<DiscardEval> evaluate_with(UkeireCalc& calc, const TileCounts& hand15, Tile okey,
+                                       const RulesProfile& rules, const TileCounts& unseen, const Tracker& tracker,
+                                       const EngineParams& params, const std::vector<Tile>& candidates) {
+  std::vector<Tile> tiles = candidates;
+  if (tiles.empty())
+    for (int t = 0; t < kNumTileTypes; ++t)
+      if (hand15[t] > 0) tiles.push_back(static_cast<Tile>(t));
+  // Okey yalnızca başka seçenek yoksa aday.
+  if (std::any_of(tiles.begin(), tiles.end(), [&](Tile t) { return t != okey; }))
+    tiles.erase(std::remove(tiles.begin(), tiles.end(), okey), tiles.end());
+
+  int total_unseen = 0;
+  for (auto c : unseen) total_unseen += c;
+
+  std::vector<DiscardEval> evals;
+  for (Tile t : tiles) {
+    TileCounts h14 = hand15;
+    --h14[t];
+    DiscardEval e;
+    e.tile = t;
+    e.deficiency = deficiency(h14, okey, rules);
+    e.danger = simple_danger(t, tracker, okey, rules);
+    e.score = -params.w_deficiency * e.deficiency + params.w_ukeire * total_unseen - params.w_danger * e.danger;
+    evals.push_back(e);
+  }
+  // Umut verici adaylar önce: küçük eksik, az tehlike, büyük kimlik.
+  std::sort(evals.begin(), evals.end(), [](const DiscardEval& a, const DiscardEval& b) {
+    if (a.deficiency != b.deficiency) return a.deficiency < b.deficiency;
+    if (a.danger != b.danger) return a.danger < b.danger;
+    return a.tile > b.tile;
+  });
+
+  bool have_best = false;
+  double best_score = 0.0;
+  Tile best_tile = 0;
+  for (auto& e : evals) {
+    const double base = -params.w_deficiency * e.deficiency - params.w_danger * e.danger;
+    if (have_best && (e.score < best_score || (e.score == best_score && e.tile < best_tile))) {
+      e.ukeire = -1;  // üst sınırı bile en iyiyi geçemiyor
+      continue;
+    }
+    int need = 0;
+    if (have_best && params.w_ukeire > 0)
+      need = std::max(0, static_cast<int>(std::ceil((best_score - base) / params.w_ukeire - 1e-9)));
+    const int uk = calc(e.tile, e.deficiency, need);
+    if (uk < need) {
+      e.ukeire = -1;
+      e.score = base + params.w_ukeire * (need - 1);  // gerçek skorun üst sınırı (< en iyi)
+      continue;
+    }
+    e.ukeire = uk;
+    e.score = base + params.w_ukeire * uk;
+    if (!have_best || e.score > best_score || (e.score == best_score && e.tile > best_tile)) {
+      have_best = true;
+      best_score = e.score;
+      best_tile = e.tile;
+    }
+  }
+  std::sort(evals.begin(), evals.end(), [](const DiscardEval& a, const DiscardEval& b) {
+    if (a.score != b.score) return a.score > b.score;
+    return a.tile > b.tile;
+  });
+  return evals;
+}
+
+}  // namespace
+
+std::vector<DiscardEval> evaluate_discards(const TileCounts& hand15, Tile okey, const RulesProfile& rules,
+                                           const TileCounts& unseen, const Tracker& tracker,
+                                           const EngineParams& params, const std::vector<Tile>& candidates) {
+  UkeireCalc calc(hand15, okey, rules, unseen);
+  return evaluate_with(calc, hand15, okey, rules, unseen, tracker, params, candidates);
+}
+
+Decision decide_v1(const Observation& obs, const Tracker& tracker, const EngineParams& params) {
+  const RulesProfile& rules = *obs.rules;
+  const auto& acts = obs.legal_actions;
+  Decision out;
+
+  if (has(acts, Action::show_gosterge())) {
+    out.action = Action::show_gosterge();
+    out.explanation_key = "gosterge_goster";
+    return out;
+  }
+
+  const TileCounts unseen = tracker.unseen(obs.hand);
+
+  if (obs.phase == Phase::Draw) {
+    const bool can_draw = has(acts, Action::draw_pile());
+    const int t = obs.takeable_discard;
+    const bool can_take = t >= 0 && has(acts, Action::take_discard(static_cast<Tile>(t)));
+    auto take = [&](const char* key) {
+      out.action = Action::take_discard(static_cast<Tile>(t));
+      out.explanation_key = key;
+      return out;
+    };
+    if (!can_take) {
+      out.action = Action::draw_pile();
+      out.explanation_key = "cek_desteden";
+      return out;
+    }
+    if (!can_draw) return take("al_zorunlu");
+    if (t == obs.okey) return take("al_okey");
+    TileCounts h15 = obs.hand;
+    ++h15[t];
+    if (!finish_options(h15, obs.okey, rules).empty()) {
+      out.deficiency = 0;
+      return take("al_bitiriyor");
+    }
+    // Taş alınınca masadan elime geçer: görünmeyen sayıları değişmez. Alınan taşın kendisi
+    // atılamayabilir; atılabilse de onu atmak "almamak" ile aynı eli verir.
+    UkeireCalc calc(h15, obs.okey, rules, unseen);
+    const int d0 = deficiency(obs.hand, obs.okey, rules);
+    struct Option {
+      Tile tile;
+      int deficiency;
+      double danger;
+    };
+    std::vector<Option> options;
+    int best_d = std::numeric_limits<int>::max();
+    for (int u = 0; u < kNumTileTypes; ++u) {
+      if (h15[u] == 0 || u == t || u == obs.okey) continue;
+      TileCounts h = h15;
+      --h[u];
+      const Option o{static_cast<Tile>(u), deficiency(h, obs.okey, rules),
+                     simple_danger(static_cast<Tile>(u), tracker, obs.okey, rules)};
+      best_d = std::min(best_d, o.deficiency);
+      options.push_back(o);
+    }
+    if (best_d < d0) {
+      out.deficiency = best_d;
+      return take("al_eksik_azaliyor");
+    }
+    out.deficiency = d0;
+    if (best_d == d0) {
+      // Eksik aynı kalıyorsa: ilerleten görünmeyen taş en az take_margin artmalı.
+      const int uk0 = calc(static_cast<Tile>(t), d0, 0);
+      out.ukeire = uk0;
+      std::sort(options.begin(), options.end(), [](const Option& a, const Option& b) {
+        if (a.danger != b.danger) return a.danger < b.danger;
+        return a.tile > b.tile;
+      });
+      const int need = uk0 + params.take_margin;
+      for (const auto& o : options) {
+        if (o.deficiency != d0) continue;
+        const int uk = calc(o.tile, o.deficiency, need);
+        if (uk >= need) {
+          out.ukeire = uk;
+          return take("al_ilerleten_artiyor");
+        }
+      }
+    }
+    out.action = Action::draw_pile();
+    out.explanation_key = "cek_desteden";
+    return out;
+  }
+
+  // Atış evresi: önce bitiş (en çok puanlı; okey atarak bitiş daha çok puan getirir).
+  int best_points = -1;
+  for (const auto& a : acts) {
+    if (a.type != ActionType::Finish) continue;
+    const WinType w = win_type(obs.hand, static_cast<Tile>(a.tile), obs.okey, rules);
+    const int p = win_points(w, rules);
+    if (p > best_points) {
+      best_points = p;
+      out.action = a;
+      out.explanation_key = finish_key(w);
+      out.deficiency = 0;
+    }
+  }
+  if (best_points >= 0) return out;
+
+  std::vector<Tile> candidates;
+  for (const auto& a : acts)
+    if (a.type == ActionType::Discard) candidates.push_back(static_cast<Tile>(a.tile));
+  out.discards = evaluate_discards(obs.hand, obs.okey, rules, unseen, tracker, params, candidates);
+  const DiscardEval& best = out.discards.front();
+  out.action = Action::discard(best.tile);
+  out.deficiency = best.deficiency;
+  out.ukeire = best.ukeire;
+
+  if (best.tile == obs.okey) {
+    out.explanation_key = "at_zorunlu";
+    return out;
+  }
+  // Gerekçe: tehlike terimi olmasa başka bir aday mı seçilirdi?
+  const double best_plain = best.score + params.w_danger * best.danger;
+  bool danger_changed = false, ukeire_decided = false;
+  for (const auto& e : out.discards) {
+    if (e.tile == best.tile) continue;
+    const bool exact = e.ukeire >= 0 || params.w_ukeire == 0.0;
+    if (!exact) continue;
+    const double plain = e.score + params.w_danger * e.danger;
+    if (plain > best_plain + 1e-9 || (std::abs(plain - best_plain) <= 1e-9 && e.tile > best.tile))
+      danger_changed = true;
+    if (e.deficiency == best.deficiency && e.ukeire >= 0 && e.ukeire < best.ukeire) ukeire_decided = true;
+  }
+  out.explanation_key = danger_changed ? "at_tehlikeden_kacin" : ukeire_decided ? "at_ilerleten_en_cok" : "at_en_az_eksik";
+  return out;
+}
+
+Action EngineBotV1::act(const Observation& obs, Rng&) {
+  return decide_v1(obs, Tracker::from_observation(obs), params_).action;
+}
+
+}  // namespace okey

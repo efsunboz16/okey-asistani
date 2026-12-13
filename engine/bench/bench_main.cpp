@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "okey/bots.hpp"
+#include "okey/decision.hpp"
 #include "okey/game.hpp"
 #include "okey/hand_solver.hpp"
 #include "okey/win.hpp"
@@ -148,6 +149,35 @@ void bench_solver(const RulesProfile& rules) {
   report_latency("improving_tiles (oyun ortası, 14)", v);
 }
 
+// Engine v1: gerçek oyunlarda (motor + 3 açgözlü) her kararın süresi, tracker kurulumu dahil.
+void bench_decision(const RulesProfile& rules, int n_games) {
+  auto engine = make_bot("enginev1");
+  auto greedy = make_bot("greedy");
+  std::vector<double> draw_us, discard_us;
+  for (int i = 0; i < n_games; ++i) {
+    Game g(rules, static_cast<std::uint64_t>(i) + 100000, i % 4);
+    Rng rng(static_cast<std::uint64_t>(i));
+    while (!g.finished()) {
+      const int s = g.turn_seat();
+      Action a;
+      if (s == 0) {
+        const Observation obs = g.observe(s, true);
+        auto t0 = Clock::now();
+        a = engine->act(obs, rng);
+        (obs.phase == Phase::Draw ? draw_us : discard_us).push_back(seconds_since(t0) * 1e6);
+      } else {
+        a = greedy->act(g.observe(s), rng);
+      }
+      g.apply(s, a);
+    }
+  }
+  report_latency("enginev1 karar (çekme evresi)", draw_us);
+  report_latency("enginev1 karar (atış evresi)", discard_us);
+  std::vector<double> all = draw_us;
+  all.insert(all.end(), discard_us.begin(), discard_us.end());
+  report_latency("enginev1 karar (tümü)", all);
+}
+
 void bench_play(const RulesProfile& rules, const char* spec, int n_games) {
   auto b0 = make_bot(spec), b1 = make_bot(spec), b2 = make_bot(spec), b3 = make_bot(spec);
   std::array<Bot*, 4> bots = {b0.get(), b1.get(), b2.get(), b3.get()};
@@ -169,7 +199,12 @@ int main(int argc, char** argv) {
     bench_solver(rules);
     return 0;
   }
+  if (argc > 2 && std::string(argv[2]) == "decision") {
+    bench_decision(rules, n_games > 0 ? n_games : 300);
+    return 0;
+  }
   bench_solver(rules);
+  bench_decision(rules, 300);
   bench_win_type(rules);
   bench_win_type_midgame(rules);
   bench_legal_actions(rules);

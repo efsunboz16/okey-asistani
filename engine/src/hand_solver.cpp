@@ -35,6 +35,25 @@ struct Group {
   int size() const { return kind == GroupKind::Per ? popcount4(colors) : hi - lo + 1; }
 };
 
+// Yığın için sabit kapasiteli küçük dizi: aramada bellek ayırmayı önler. 14 slotta en
+// fazla 14 / 3 grup olur; kapasite genel profiller için geniş tutuldu.
+template <class T, std::size_t N>
+class SmallVec {
+ public:
+  void push_back(const T& x) { data_[n_++] = x; }
+  void pop_back() { --n_; }
+  void clear() { n_ = 0; }
+  std::size_t size() const { return n_; }
+  T& operator[](std::size_t i) { return data_[i]; }
+  const T& operator[](std::size_t i) const { return data_[i]; }
+  const T* begin() const { return data_.data(); }
+  const T* end() const { return data_.data() + n_; }
+
+ private:
+  std::array<T, N> data_{};
+  std::size_t n_ = 0;
+};
+
 // Yapı sınıfı: bir grubun tutulan taşları ve slot sayısı. Eksik slotların somut
 // değerleri (biçim: perde hangi renk, seride hangi yan) yalnızca yapraklarda seçilir.
 struct Cls {
@@ -62,8 +81,11 @@ struct Cls {
 // kesirli sırt çantası gibi yerleştirilir.
 class NormalSearch {
  public:
-  NormalSearch(const MeldView& v, const RulesProfile& r)
-      : avail_(v.counts),
+  // floor: bilinen bir alt sınır (tutulan taş). Arama yalnızca ondan iyisini arar; bulamazsa
+  // run() floor döner ve best_groups() boş kalır.
+  NormalSearch(const MeldView& v, const RulesProfile& r, int floor = -1)
+      : best_(floor),
+        avail_(v.counts),
         jokers_(v.jokers),
         per_min_(r.gruplar.per_en_az),
         per_max_(std::min(r.gruplar.per_en_cok, kNumColors)),
@@ -386,7 +408,7 @@ class NormalSearch {
   // (kullanılmamış değerler her zaman bulunur); değilse mevcut grupları uzat.
   bool pad(int r, std::size_t from) {
     if (r == 0 || r >= run_min_ || (r >= per_min_ && r <= per_max_)) {
-      best_groups_ = concrete_;
+      best_groups_.assign(concrete_.begin(), concrete_.end());
       best_usage_ = usage_;
       best_fresh_ = r;
       return true;
@@ -425,6 +447,7 @@ class NormalSearch {
     return ok;
   }
 
+  int best_;
   ValueCounts avail_;
   ValueCounts kusage_{};  // tutulan taşların değer çokluğu
   ValueCounts usage_{};   // yaprakta: tutulan + eksik slotlar
@@ -433,13 +456,12 @@ class NormalSearch {
   int kept_ = 0;
   int slots_ = 0;
   int overflow_ = 0;
-  int best_ = -1;
   std::array<std::uint8_t, kNumNormalTypes> bucket_of_{};
   std::array<int, kNumNormalTypes> bucket_cnt_{};
   std::array<double, kNumNormalTypes> bucket_cost_{};
   int n_buckets_ = 0;
-  std::vector<Cls> stack_;
-  std::vector<Group> concrete_;
+  SmallVec<Cls, 8> stack_;
+  SmallVec<Group, 8> concrete_;
   std::vector<Group> best_groups_;
   ValueCounts best_usage_{};
   int best_fresh_ = 0;
@@ -624,6 +646,24 @@ Built best_pairs(const MeldView& v, Tile okey, const RulesProfile& rules) {
   return best;
 }
 
+// best_pairs(...).kept ile aynı sayı, hedef el kurmadan (sıcak yol için).
+int pairs_kept(const MeldView& v, const RulesProfile& rules) {
+  int full = 0, single = 0;
+  for (auto c : v.counts) {
+    full += c == 2;
+    single += c == 1;
+  }
+  auto real = [&](int pairs) {
+    const int f = std::min(full, pairs);
+    return 2 * f + std::min(single, pairs - f);
+  };
+  const int n = rules.cift.cift_sayisi;
+  if (rules.cift.okey_cift_tamamlayabilir) return std::min(kTarget, real(n) + v.jokers);
+  int best = real(n);
+  if (v.jokers > 0) best = std::max(best, real(n - 1) + std::min(v.jokers, 2));
+  return best;
+}
+
 bool pairs_path_enabled(const RulesProfile& rules) {
   return rules.cift.cift_bitis_gecerli && rules.cift.cift_sayisi * 2 == kTarget;
 }
@@ -651,6 +691,7 @@ HandSolution solve_hand(const TileCounts& hand, Tile okey, const RulesProfile& r
   Built pairs;
   if (pairs_path_enabled(rules)) {
     pairs = best_pairs(view, okey, rules);
+    if (pairs.kept != pairs_kept(view, rules)) throw std::logic_error("hand_solver: çift yolu sayımı tutarsız");
     sol.deficiency_pairs = kTarget - pairs.kept;
   }
   sol.pairs_path = sol.deficiency_pairs < sol.deficiency_normal;
@@ -680,20 +721,76 @@ int deficiency(const TileCounts& hand, Tile okey, const RulesProfile& rules) {
   const MeldView view = meld_view(hand, okey);
   NormalSearch ns(view, rules);
   int d = kTarget - ns.run();
-  if (pairs_path_enabled(rules)) d = std::min(d, kTarget - best_pairs(view, okey, rules).kept);
+  if (pairs_path_enabled(rules)) d = std::min(d, kTarget - pairs_kept(view, rules));
   return d;
 }
 
-std::vector<Tile> improving_tiles(const TileCounts& hand14, Tile okey, const RulesProfile& rules) {
-  if (tile_count(hand14) != kTarget) throw std::invalid_argument("improving_tiles: el 14 taş olmalı");
-  std::vector<Tile> out;
+namespace {
+
+// deficiency(hand) < d mi? Bilinen alt sınırla arama: yalnızca daha iyisi aranır.
+bool deficiency_below(const TileCounts& hand, Tile okey, const RulesProfile& rules, int d) {
+  const MeldView view = meld_view(hand, okey);
+  if (pairs_path_enabled(rules) && kTarget - pairs_kept(view, rules) < d) return true;
+  NormalSearch ns(view, rules, kTarget - d);
+  return ns.run() > kTarget - d;
+}
+
+// Ağırlığı sıfırdan büyük, eldeki kopyası 2'den az olan ve gelince eksiği düşüren tipler için f(u).
+template <class F>
+int for_each_improving(const TileCounts& hand14, Tile okey, const RulesProfile& rules, const TileCounts* weights,
+                       F&& f) {
+  if (tile_count(hand14) != kTarget) throw std::invalid_argument("ilerleten taşlar: el 14 taş olmalı");
   const int d0 = deficiency(hand14, okey, rules);
-  if (d0 == 0) return out;
+  if (d0 == 0) return d0;
   for (int u = 0; u < kNumTileTypes; ++u) {
-    if (hand14[u] >= 2) continue;
+    if (hand14[u] >= 2 || (weights && (*weights)[u] == 0)) continue;
     TileCounts h15 = hand14;
     ++h15[u];
-    if (deficiency(h15, okey, rules) < d0) out.push_back(static_cast<Tile>(u));
+    if (deficiency_below(h15, okey, rules, d0)) f(static_cast<Tile>(u));
+  }
+  return d0;
+}
+
+}  // namespace
+
+std::vector<Tile> improving_tiles(const TileCounts& hand14, Tile okey, const RulesProfile& rules) {
+  std::vector<Tile> out;
+  for_each_improving(hand14, okey, rules, nullptr, [&](Tile u) { out.push_back(u); });
+  return out;
+}
+
+int improving_weight(const TileCounts& hand14, Tile okey, const RulesProfile& rules, const TileCounts& weights,
+                     int* d_out, int need) {
+  if (tile_count(hand14) != kTarget) throw std::invalid_argument("ilerleten taşlar: el 14 taş olmalı");
+  const int d0 = deficiency(hand14, okey, rules);
+  if (d_out) *d_out = d0;
+  if (d0 == 0) return 0;
+  int remaining = 0;
+  for (int u = 0; u < kNumTileTypes; ++u)
+    if (hand14[u] < 2) remaining += weights[u];
+  int total = 0;
+  for (int u = 0; u < kNumTileTypes; ++u) {
+    if (hand14[u] >= 2 || weights[u] == 0) continue;
+    if (total + remaining < need) return total;  // need'e ulaşılamaz
+    remaining -= weights[u];
+    TileCounts h15 = hand14;
+    ++h15[u];
+    if (deficiency_below(h15, okey, rules, d0)) total += weights[u];
+  }
+  return total;
+}
+
+TileCounts improving_superset(const TileCounts& hand15, Tile okey, const RulesProfile& rules,
+                              const TileCounts& weights) {
+  if (tile_count(hand15) != kTarget + 1) throw std::invalid_argument("ilerleten süzgeci: el 15 taş olmalı");
+  const int d = deficiency(hand15, okey, rules);
+  TileCounts out{};
+  if (d == 0) return out;
+  for (int u = 0; u < kNumTileTypes; ++u) {
+    if (hand15[u] >= 2 || weights[u] == 0) continue;
+    TileCounts h16 = hand15;
+    ++h16[u];
+    if (deficiency_below(h16, okey, rules, d)) out[u] = weights[u];
   }
   return out;
 }

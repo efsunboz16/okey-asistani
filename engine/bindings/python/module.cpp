@@ -7,10 +7,12 @@
 #include <vector>
 
 #include "okey/bots.hpp"
+#include "okey/decision.hpp"
 #include "okey/game.hpp"
 #include "okey/hand_solver.hpp"
 #include "okey/rules.hpp"
 #include "okey/tile.hpp"
+#include "okey/tracker.hpp"
 #include "okey/version.hpp"
 #include "okey/win.hpp"
 
@@ -199,6 +201,43 @@ py::dict solution_to_dict(const HandSolution& s) {
   return d;
 }
 
+py::list tiles_list(const std::vector<Tile>& v) {
+  py::list out;
+  for (Tile t : v) out.append(static_cast<int>(t));
+  return out;
+}
+
+std::vector<int> counts_list(const TileCounts& c) { return std::vector<int>(c.begin(), c.end()); }
+
+EngineParams params_from(double w1, double w2, double w3, int margin) {
+  EngineParams p;
+  p.w_deficiency = w1;
+  p.w_ukeire = w2;
+  p.w_danger = w3;
+  p.take_margin = margin;
+  return p;
+}
+
+py::dict decision_to_dict(const Decision& d) {
+  py::list discards;
+  for (const auto& e : d.discards) {
+    py::dict x;
+    x["tile"] = static_cast<int>(e.tile);
+    x["deficiency"] = e.deficiency;
+    x["ukeire"] = e.ukeire >= 0 ? py::object(py::int_(e.ukeire)) : py::object(py::none());
+    x["danger"] = e.danger;
+    x["score"] = e.score;
+    discards.append(x);
+  }
+  py::dict out;
+  out["action"] = d.action;
+  out["explanation_key"] = d.explanation_key;
+  out["deficiency"] = d.deficiency >= 0 ? py::object(py::int_(d.deficiency)) : py::object(py::none());
+  out["ukeire"] = d.ukeire >= 0 ? py::object(py::int_(d.ukeire)) : py::object(py::none());
+  out["discards"] = discards;
+  return out;
+}
+
 }  // namespace
 
 PYBIND11_MODULE(okey_engine, m) {
@@ -304,6 +343,8 @@ PYBIND11_MODULE(okey_engine, m) {
       });
 
   py::class_<Event>(m, "Event")
+      .def(py::init([](EventType type, int seat, int tile, int turn) { return Event{type, seat, tile, turn}; }),
+           py::arg("type"), py::arg("seat"), py::arg("tile"), py::arg("turn") = 0)
       .def_readonly("type", &Event::type)
       .def_readonly("seat", &Event::seat)
       .def_readonly("tile", &Event::tile)
@@ -384,6 +425,7 @@ PYBIND11_MODULE(okey_engine, m) {
   // --- Botlar ---
   py::class_<Bot, std::shared_ptr<Bot>>(m, "Bot")
       .def_property_readonly("name", &Bot::name)
+      .def_property_readonly("needs_events", &Bot::needs_events)
       .def("act", &Bot::act, py::arg("obs"), py::arg("rng"));
   m.def(
       "make_bot", [](const std::string& spec) { return std::shared_ptr<Bot>(make_bot(spec)); },
@@ -466,4 +508,36 @@ PYBIND11_MODULE(okey_engine, m) {
         return out;
       },
       py::arg("hand"), py::arg("okey"), py::arg("rules") = py::none());
+
+  // --- Görünmeyen taş takibi ve karar motoru (Katman 2) ---
+  py::class_<Tracker>(m, "Tracker")
+      .def(py::init<int, int>(), py::arg("seat"), py::arg("initial_pile"))
+      .def_static("from_observation", &Tracker::from_observation, py::arg("obs"),
+                  "obs olaylarla alınmış olmalı: observe(seat, True)")
+      .def("apply", &Tracker::apply, py::arg("event"))
+      .def_property_readonly("seat", &Tracker::seat)
+      .def_property_readonly("gosterge", &Tracker::gosterge)
+      .def_property_readonly("draw_pile_count", &Tracker::draw_pile_count)
+      .def_property_readonly("seen", [](const Tracker& t) { return counts_list(t.seen()); })
+      .def(
+          "unseen", [](const Tracker& t, const std::vector<int>& hand) { return counts_list(t.unseen(counts_from_list(hand))); },
+          py::arg("hand"), "Taş tipi başına görünmeyen kopya sayısı (53 eleman)")
+      .def("table_discards", [](const Tracker& t, int seat) { return tiles_list(t.table_discards(seat)); },
+           py::arg("seat"))
+      .def("known_in_hand", [](const Tracker& t, int seat) { return counts_list(t.known_in_hand(seat)); },
+           py::arg("seat"))
+      .def("taken_by", [](const Tracker& t, int seat) { return tiles_list(t.taken_by(seat)); }, py::arg("seat"));
+  m.def("initial_pile_count", [](std::optional<RulesProfile> rules) { return initial_pile_count(rules_or_default(rules)); },
+        py::arg("rules") = py::none());
+
+  m.def(
+      "decide_v1",
+      [](const Observation& obs, double w1, double w2, double w3, int margin) {
+        if (obs.rules == nullptr) throw py::value_error("gözlem bir oyundan alınmalı");
+        return decision_to_dict(decide_v1(obs, Tracker::from_observation(obs), params_from(w1, w2, w3, margin)));
+      },
+      py::arg("obs"), py::arg("w_deficiency") = EngineParams{}.w_deficiency,
+      py::arg("w_ukeire") = EngineParams{}.w_ukeire, py::arg("w_danger") = EngineParams{}.w_danger,
+      py::arg("take_margin") = EngineParams{}.take_margin,
+      "Engine v1 kararı: hamle, gerekçe anahtarı, eksik/ilerleten ve atış adayları. obs olaylarla alınmalı.");
 }

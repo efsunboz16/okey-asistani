@@ -1,0 +1,158 @@
+{
+  "config": {
+    "lineup": [
+      "enginev1",
+      "greedy",
+      "greedy",
+      "greedy"
+    ],
+    "deals": 5000,
+    "duplicate": true,
+    "seed": 0,
+    "workers": 20,
+    "check_invariants": false,
+    "rules": null,
+    "max_turns": 1000,
+    "chunk_size": 250
+  },
+  "games": 20000,
+  "berabere": 699,
+  "aborted": 0,
+  "win_types": {
+    "Normal": 18934,
+    "Cift": 367
+  },
+  "avg_turns": 38.2694,
+  "elapsed_s": 39.43933290000132,
+  "games_per_minute": 30426.478131428026,
+  "players": [
+    {
+      "label": "enginev1",
+      "spec": "enginev1",
+      "seat_counts": [
+        5000,
+        5000,
+        5000,
+        5000
+      ],
+      "games": 20000,
+      "wins": 10335,
+      "win_rate": 0.51675,
+      "win_rate_ci": [
+        0.5102558660826636,
+        0.5232441339173365
+      ],
+      "avg_score": -1.33005,
+      "avg_score_ci": [
+        -1.3470408564153018,
+        -1.313059143584698
+      ],
+      "avg_finish_turn": 36.92404450895017
+    },
+    {
+      "label": "greedy#1",
+      "spec": "greedy",
+      "seat_counts": [
+        5000,
+        5000,
+        5000,
+        5000
+      ],
+      "games": 20000,
+      "wins": 2693,
+      "win_rate": 0.13465,
+      "win_rate_ci": [
+        0.13039759312026378,
+        0.1389024068797362
+      ],
+      "avg_score": -2.1057,
+      "avg_score_ci": [
+        -2.120214518586607,
+        -2.0911854814133934
+      ],
+      "avg_finish_turn": 36.88377274415151
+    },
+    {
+      "label": "greedy#2",
+      "spec": "greedy",
+      "seat_counts": [
+        5000,
+        5000,
+        5000,
+        5000
+      ],
+      "games": 20000,
+      "wins": 3125,
+      "win_rate": 0.15625,
+      "win_rate_ci": [
+        0.15178028176638106,
+        0.16071971823361894
+      ],
+      "avg_score": -2.05835,
+      "avg_score_ci": [
+        -2.0729431978267523,
+        -2.0437568021732475
+      ],
+      "avg_finish_turn": 37.23616
+    },
+    {
+      "label": "greedy#3",
+      "spec": "greedy",
+      "seat_counts": [
+        5000,
+        5000,
+        5000,
+        5000
+      ],
+      "games": 20000,
+      "wins": 3148,
+      "win_rate": 0.1574,
+      "win_rate_ci": [
+        0.15289587473618166,
+        0.16190412526381837
+      ],
+      "avg_score": -2.05585,
+      "avg_score_ci": [
+        -2.0706539007490083,
+        -2.0410460992509916
+      ],
+      "avg_finish_turn": 38.14199491740788
+    }
+  ],
+  "by_spec": [
+    {
+      "spec": "enginev1",
+      "players": 1,
+      "games": 20000,
+      "wins": 10335,
+      "win_rate": 0.51675,
+      "win_rate_ci": [
+        0.5102558660826636,
+        0.5232441339173365
+      ],
+      "avg_score": -1.33005,
+      "avg_score_ci": [
+        -1.3470408564153018,
+        -1.313059143584698
+      ],
+      "avg_finish_turn": 36.92404450895017
+    },
+    {
+      "spec": "greedy",
+      "players": 3,
+      "games": 60000,
+      "wins": 8966,
+      "win_rate": 0.14943333333333333,
+      "win_rate_ci": [
+        0.14723204833258494,
+        0.15163461833408173
+      ],
+      "avg_score": -2.0733,
+      "avg_score_ci": [
+        -2.0855970217784856,
+        -2.0610029782215147
+      ],
+      "avg_finish_turn": 37.44836047289761
+    }
+  ]
+}

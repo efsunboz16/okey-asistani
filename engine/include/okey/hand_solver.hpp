@@ -60,6 +60,23 @@ int deficiency(const TileCounts& hand, Tile okey, const RulesProfile& rules);
 // (en iyi atışla) eksik sayısını düşüren fiziksel taş tipleri, artan sırada.
 std::vector<Tile> improving_tiles(const TileCounts& hand14, Tile okey, const RulesProfile& rules);
 
+// İlerleten taşların ağırlıklı toplamı: Σ weights[u] (u ilerletiyorsa). weights[u] = 0 olan
+// tipler denenmez; ağırlık olarak görünmeyen kopya sayısı verilirse sonuç "ilerleten görünmeyen
+// taş" sayısıdır. Her aday için tam çözüm yerine "eksik sayısı düşer mi" sorusu sorulur.
+// d_out verilirse elin eksik sayısı yazılır. need > 0 ise: sonuç need'e ulaşamayacağı anlaşılınca
+// erken durulur ve need'ten küçük bir değer döner (gerçek değer de need'ten küçüktür); need'e
+// ulaşan sonuç her zaman kesindir.
+int improving_weight(const TileCounts& hand14, Tile okey, const RulesProfile& rules, const TileCounts& weights,
+                     int* d_out = nullptr, int need = 0);
+
+// Birden çok atış adayının ilerleten ağırlığını hızlandırmak için ortak süzgeç. hand15: 15 taş.
+// Dönen ağırlıklar weights'in kopyasıdır; yalnızca hand15[u] < 2 olan ve hand15'e eklenince eksik
+// sayısını düşüren (16 taştan en iyi 14) tipler korunur, diğerleri 0 olur. Eksik sayısı 15'lik elinkiyle
+// aynı olan her x atışı için improving_weight(hand15 - x, süzgeçli) == improving_weight(hand15 - x, weights):
+// u, hand15 - x'i ilerletiyorsa d(hand15 + u) <= d(hand15 - x + u) < d(hand15 - x) = d(hand15) olur.
+TileCounts improving_superset(const TileCounts& hand15, Tile okey, const RulesProfile& rules,
+                              const TileCounts& weights);
+
 // Istaka dizilimi: soldan sağa bloklar (aralarına boşluk konur). Önce tamamlanmış
 // gruplar, sonra eksik gruplar (yalnızca eldeki taşları), en sağda artan taşlar.
 std::vector<std::vector<Tile>> rack_layout(const HandSolution& solution);

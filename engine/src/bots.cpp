@@ -1,5 +1,7 @@
 #include "okey/bots.hpp"
 
+#include "okey/decision.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -221,6 +223,16 @@ std::unique_ptr<Bot> make_bot(const std::string& spec) {
       double mistake = parts.size() == 3 ? std::stod(parts[2]) : 0.1;
       return std::make_unique<HumanLikeBot>(temp, mistake);
     }
+    if (kind == "enginev1" && (parts.size() == 1 || parts.size() == 5)) {
+      EngineParams p;
+      if (parts.size() == 5) {
+        p.w_deficiency = std::stod(parts[1]);
+        p.w_ukeire = std::stod(parts[2]);
+        p.w_danger = std::stod(parts[3]);
+        p.take_margin = std::stoi(parts[4]);
+      }
+      return std::make_unique<EngineBotV1>(p);
+    }
   } catch (const std::logic_error&) {
     throw std::invalid_argument("geçersiz bot parametresi: " + spec);
   }
@@ -238,7 +250,7 @@ GameResult play_game(const RulesProfile& rules, std::uint64_t deal_seed, int sta
                                      Rng(splitmix64(mix))};
   while (!game.finished()) {
     const int seat = game.turn_seat();
-    Action a = bots[seat]->act(game.observe(seat), rngs[seat]);
+    Action a = bots[seat]->act(game.observe(seat, bots[seat]->needs_events()), rngs[seat]);
     game.apply(seat, a);
     if (check_invariants && !game.check_invariants())
       throw std::runtime_error("taş korunumu ihlali, deal_seed=" + std::to_string(deal_seed));

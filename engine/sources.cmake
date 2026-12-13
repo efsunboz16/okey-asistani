@@ -3,11 +3,13 @@
 set(OKEY_ENGINE_DIR ${CMAKE_CURRENT_LIST_DIR})
 set(OKEY_CORE_SOURCES
   ${OKEY_ENGINE_DIR}/src/bots.cpp
+  ${OKEY_ENGINE_DIR}/src/decision.cpp
   ${OKEY_ENGINE_DIR}/src/game.cpp
   ${OKEY_ENGINE_DIR}/src/hand.cpp
   ${OKEY_ENGINE_DIR}/src/hand_solver.cpp
   ${OKEY_ENGINE_DIR}/src/rng.cpp
   ${OKEY_ENGINE_DIR}/src/tile.cpp
+  ${OKEY_ENGINE_DIR}/src/tracker.cpp
   ${OKEY_ENGINE_DIR}/src/win.cpp
   ${OKEY_ENGINE_DIR}/src/version.cpp
 )
