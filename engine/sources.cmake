@@ -2,7 +2,12 @@
 # app/android/app/src/main/jni/CMakeLists.txt tarafından ortak kullanılır.
 set(OKEY_ENGINE_DIR ${CMAKE_CURRENT_LIST_DIR})
 set(OKEY_CORE_SOURCES
+  ${OKEY_ENGINE_DIR}/src/bots.cpp
+  ${OKEY_ENGINE_DIR}/src/game.cpp
+  ${OKEY_ENGINE_DIR}/src/hand.cpp
+  ${OKEY_ENGINE_DIR}/src/rng.cpp
   ${OKEY_ENGINE_DIR}/src/tile.cpp
+  ${OKEY_ENGINE_DIR}/src/win.cpp
   ${OKEY_ENGINE_DIR}/src/version.cpp
 )
 set(OKEY_CORE_INCLUDE_DIR ${OKEY_ENGINE_DIR}/include)

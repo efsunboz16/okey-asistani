@@ -66,6 +66,12 @@ def _validate(data: Any, schema: Any, path: str) -> None:
         raise RulesProfileError(f"{path}: {schema.__name__} bekleniyordu, {data!r} geldi")
 
 
+def validate_profile(data: Any) -> dict[str, Any]:
+    """Sözlüğü şemaya göre doğrular; geçersizse RulesProfileError."""
+    _validate(data, SCHEMA, "")
+    return data
+
+
 def load_profile(name_or_path: str | Path = "klasik") -> dict[str, Any]:
     """Profili yükler ve şemaya göre doğrular."""
     path = Path(name_or_path)
@@ -73,5 +79,4 @@ def load_profile(name_or_path: str | Path = "klasik") -> dict[str, Any]:
         path = RULES_DIR / f"{name_or_path}.yaml"
     with path.open(encoding="utf-8") as f:
         data = yaml.safe_load(f)
-    _validate(data, SCHEMA, "")
-    return data
+    return validate_profile(data)

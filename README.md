@@ -32,6 +32,21 @@ uv run pytest
 uv run ruff check sim
 ```
 
+Arena (bot turnuvası, duplicate deal, %95 güven aralıkları):
+
+```sh
+uv run python -m sim.arena --lineup greedy,random,random,random --deals 5000 --workers 8
+uv run python -m sim.arena --lineup random,random,random,random --deals 100000 --no-duplicate --check-invariants
+```
+
+Bot tanımları: `random`, `greedy`, `greedy:<eşik>`, `humanlike`, `humanlike:<sıcaklık>:<hata>`.
+
+Motor mikro kıyaslaması (C++ derlemesinden sonra):
+
+```sh
+build/engine/Release/okey_bench 5000     # Linux/macOS: build/engine/okey_bench
+```
+
 Uygulama (Android): bkz. [app/README.md](app/README.md).
 
 Windows'ta Python eklentisi MSVC ile derlenir (python.org Python'u MSVC ile derlenmiştir).

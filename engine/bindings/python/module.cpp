@@ -1,16 +1,26 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
+#include <memory>
+#include <optional>
+#include <tuple>
+#include <vector>
+
+#include "okey/bots.hpp"
+#include "okey/game.hpp"
 #include "okey/rules.hpp"
 #include "okey/tile.hpp"
 #include "okey/version.hpp"
+#include "okey/win.hpp"
 
 namespace py = pybind11;
+using namespace okey;
 
 namespace {
 
-// RulesProfile'ı rules/<profil>.yaml ile aynı iç içe sözlük yapısına çevirir.
-py::dict rules_to_dict(const okey::RulesProfile& r) {
+// --- Kural profili <-> sözlük (rules/<profil>.yaml ile aynı yapı) ---
+
+py::dict rules_to_dict(const RulesProfile& r) {
   py::dict d;
   d["profil"] = r.profil;
   d["surum"] = r.surum;
@@ -58,44 +68,292 @@ py::dict rules_to_dict(const okey::RulesProfile& r) {
   return d;
 }
 
+template <class T>
+T get(const py::dict& d, const char* section, const char* key) {
+  return py::cast<py::dict>(d[section])[key].cast<T>();
+}
+
+// Şema doğrulaması Python'da (sim/rules.py) yapılır; burada yalnızca okunur.
+RulesProfile rules_from_dict(const py::dict& d) {
+  RulesProfile r;
+  r.profil = d["profil"].cast<std::string>();
+  r.surum = d["surum"].cast<int>();
+  r.dagitim.baslayan_tas_sayisi = get<int>(d, "dagitim", "baslayan_tas_sayisi");
+  r.dagitim.diger_tas_sayisi = get<int>(d, "dagitim", "diger_tas_sayisi");
+  r.gruplar.per_en_az = get<int>(d, "gruplar", "per_en_az");
+  r.gruplar.per_en_cok = get<int>(d, "gruplar", "per_en_cok");
+  r.gruplar.seri_en_az = get<int>(d, "gruplar", "seri_en_az");
+  r.gruplar.seri_12_13_1_gecerli = get<bool>(d, "gruplar", "seri_12_13_1_gecerli");
+  r.hamle.soldaki_tas_alinabilir = get<bool>(d, "hamle", "soldaki_tas_alinabilir");
+  r.hamle.alinan_tas_ayni_tur_atilabilir = get<bool>(d, "hamle", "alinan_tas_ayni_tur_atilabilir");
+  r.hamle.elden_bitis_gecerli = get<bool>(d, "hamle", "elden_bitis_gecerli");
+  r.cift.cift_bitis_gecerli = get<bool>(d, "cift", "cift_bitis_gecerli");
+  r.cift.cift_sayisi = get<int>(d, "cift", "cift_sayisi");
+  r.cift.okey_cift_tamamlayabilir = get<bool>(d, "cift", "okey_cift_tamamlayabilir");
+  r.gosterge.gosterme_gecerli = get<bool>(d, "gosterge", "gosterme_gecerli");
+  if (get<std::string>(d, "gosterge", "gosterme_zamani") != "ilk_tur")
+    throw py::value_error("gosterme_zamani yalnızca 'ilk_tur' olabilir");
+  r.puanlama.baslangic_puani = get<int>(d, "puanlama", "baslangic_puani");
+  r.puanlama.normal_bitis = get<int>(d, "puanlama", "normal_bitis");
+  r.puanlama.okey_atarak_bitis = get<int>(d, "puanlama", "okey_atarak_bitis");
+  r.puanlama.cift_bitis = get<int>(d, "puanlama", "cift_bitis");
+  r.puanlama.okey_atarak_cift_bitis = get<int>(d, "puanlama", "okey_atarak_cift_bitis");
+  r.puanlama.gosterge_gosterme = get<int>(d, "puanlama", "gosterge_gosterme");
+  r.puanlama.oyun_sonu_esigi = get<int>(d, "puanlama", "oyun_sonu_esigi");
+  if (d["deste_bitince"].cast<std::string>() != "berabere")
+    throw py::value_error("deste_bitince yalnızca 'berabere' olabilir");
+  return r;
+}
+
+RulesProfile rules_or_default(const std::optional<RulesProfile>& rules) {
+  return rules ? *rules : klasik_profile();
+}
+
+std::vector<int> as_list(const TileCounts& c) {
+  std::vector<int> out;
+  for (Tile t : tiles_of(c)) out.push_back(t);
+  return out;
+}
+
+std::array<std::unique_ptr<Bot>, kNumSeats> make_lineup(const std::vector<std::string>& specs) {
+  if (specs.size() != kNumSeats) throw py::value_error("4 bot tanımı gerekli");
+  std::array<std::unique_ptr<Bot>, kNumSeats> bots;
+  for (int s = 0; s < kNumSeats; ++s) bots[s] = make_bot(specs[s]);
+  return bots;
+}
+
+std::array<Bot*, kNumSeats> raw(const std::array<std::unique_ptr<Bot>, kNumSeats>& bots) {
+  return {bots[0].get(), bots[1].get(), bots[2].get(), bots[3].get()};
+}
+
+// play_game ile aynı türetme: koltuk başına bir Rng.
+std::vector<Rng> seat_rngs(std::uint64_t bot_seed) {
+  std::uint64_t mix = bot_seed;
+  std::vector<Rng> out;
+  for (int s = 0; s < kNumSeats; ++s) out.emplace_back(splitmix64(mix));
+  return out;
+}
+
 }  // namespace
 
 PYBIND11_MODULE(okey_engine, m) {
   m.doc() = "Okey Asistanı C++ karar motoru";
 
-  m.def("engine_version", &okey::engine_version);
-  m.def("hello", &okey::hello, py::arg("who"));
+  // --- Sürüm ve taşlar ---
+  m.def("engine_version", &engine_version);
+  m.def("hello", &hello, py::arg("who"));
 
-  m.attr("FAKE_OKEY") = static_cast<int>(okey::kFakeOkey);
-  m.attr("NUM_TILE_TYPES") = okey::kNumTileTypes;
-  m.attr("TOTAL_TILES") = okey::kTotalTiles;
+  m.attr("FAKE_OKEY") = static_cast<int>(kFakeOkey);
+  m.attr("NUM_TILE_TYPES") = kNumTileTypes;
+  m.attr("TOTAL_TILES") = kTotalTiles;
 
   m.def(
       "make_tile",
       [](int color, int number) {
-        if (color < 0 || color >= okey::kNumColors || number < 1 || number > okey::kNumNumbers)
+        if (color < 0 || color >= kNumColors || number < 1 || number > kNumNumbers)
           throw py::value_error("renk 0..3, sayı 1..13 olmalı");
-        return static_cast<int>(okey::make_tile(static_cast<okey::Color>(color), number));
+        return static_cast<int>(make_tile(static_cast<Color>(color), number));
       },
       py::arg("color"), py::arg("number"));
 
   m.def(
       "okey_from_gosterge",
       [](int gosterge) {
-        if (!okey::is_valid_tile(gosterge) ||
-            !okey::is_valid_gosterge(static_cast<okey::Tile>(gosterge)))
+        if (!is_valid_tile(gosterge) || !is_valid_gosterge(static_cast<Tile>(gosterge)))
           throw py::value_error("gösterge normal bir taş (0..51) olmalı");
-        return static_cast<int>(okey::okey_from_gosterge(static_cast<okey::Tile>(gosterge)));
+        return static_cast<int>(okey_from_gosterge(static_cast<Tile>(gosterge)));
       },
       py::arg("gosterge"));
 
   m.def(
       "tile_name",
       [](int t) {
-        if (!okey::is_valid_tile(t)) throw py::value_error("taş 0..52 olmalı");
-        return okey::tile_name(static_cast<okey::Tile>(t));
+        if (!is_valid_tile(t)) throw py::value_error("taş 0..52 olmalı");
+        return tile_name(static_cast<Tile>(t));
       },
       py::arg("tile"));
 
-  m.def("klasik_profile", [] { return rules_to_dict(okey::klasik_profile()); });
+  // --- Kural profili ---
+  py::class_<RulesProfile>(m, "RulesProfile")
+      .def("__repr__", [](const RulesProfile& r) { return "<RulesProfile " + r.profil + ">"; });
+  m.def("klasik_profile", [] { return rules_to_dict(klasik_profile()); },
+        "rules/klasik.yaml ile aynı sözlük");
+  m.def("rules_from_dict", &rules_from_dict, py::arg("data"));
+  m.def("rules_to_dict", &rules_to_dict, py::arg("rules"));
+
+  // --- RNG ---
+  py::class_<Rng>(m, "Rng")
+      .def(py::init<std::uint64_t>(), py::arg("seed"))
+      .def("next", &Rng::next)
+      .def("below", &Rng::below, py::arg("n"))
+      .def("uniform", &Rng::uniform);
+  m.def("seat_rngs", &seat_rngs, py::arg("bot_seed"),
+        "play_game'in koltuklara verdiği Rng'ler (Python döngüsü için)");
+
+  // --- Enum'lar ---
+  py::enum_<Phase>(m, "Phase")
+      .value("Draw", Phase::Draw)
+      .value("Discard", Phase::Discard)
+      .value("Finished", Phase::Finished);
+  py::enum_<ActionType>(m, "ActionType")
+      .value("DrawPile", ActionType::DrawPile)
+      .value("TakeDiscard", ActionType::TakeDiscard)
+      .value("Discard", ActionType::Discard)
+      .value("Finish", ActionType::Finish)
+      .value("ShowGosterge", ActionType::ShowGosterge);
+  py::enum_<EventType>(m, "EventType")
+      .value("Deal", EventType::Deal)
+      .value("DrawPile", EventType::DrawPile)
+      .value("TakeDiscard", EventType::TakeDiscard)
+      .value("Discard", EventType::Discard)
+      .value("ShowGosterge", EventType::ShowGosterge)
+      .value("Win", EventType::Win)
+      .value("PileEmpty", EventType::PileEmpty)
+      .value("Aborted", EventType::Aborted);
+  py::enum_<Outcome>(m, "Outcome")
+      .value("InProgress", Outcome::InProgress)
+      .value("Win", Outcome::Win)
+      .value("Berabere", Outcome::Berabere)
+      .value("Aborted", Outcome::Aborted);
+  py::enum_<WinType>(m, "WinType")
+      .value("None_", WinType::None)
+      .value("Normal", WinType::Normal)
+      .value("OkeyAtarak", WinType::OkeyAtarak)
+      .value("Cift", WinType::Cift)
+      .value("OkeyAtarakCift", WinType::OkeyAtarakCift);
+
+  // --- Hamle, olay, sonuç, gözlem ---
+  py::class_<Action>(m, "Action")
+      .def_readonly("type", &Action::type)
+      .def_readonly("tile", &Action::tile)
+      .def_static("draw_pile", &Action::draw_pile)
+      .def_static("take_discard", [](int t) { return Action::take_discard(static_cast<Tile>(t)); })
+      .def_static("discard", [](int t) { return Action::discard(static_cast<Tile>(t)); })
+      .def_static("finish", [](int t) { return Action::finish(static_cast<Tile>(t)); })
+      .def_static("show_gosterge", &Action::show_gosterge)
+      .def("__eq__", [](const Action& a, const Action& b) { return a == b; })
+      .def("__hash__", [](const Action& a) { return static_cast<int>(a.type) * 100 + a.tile; })
+      .def("__repr__", [](const Action& a) {
+        return std::string("<Action ") + action_type_name(a.type) +
+               (a.tile >= 0 ? " " + tile_name(static_cast<Tile>(a.tile)) : "") + ">";
+      });
+
+  py::class_<Event>(m, "Event")
+      .def_readonly("type", &Event::type)
+      .def_readonly("seat", &Event::seat)
+      .def_readonly("tile", &Event::tile)
+      .def_readonly("turn", &Event::turn)
+      .def("__repr__", [](const Event& e) {
+        return "<Event " + std::to_string(static_cast<int>(e.type)) + " seat=" + std::to_string(e.seat) +
+               " tile=" + std::to_string(e.tile) + " turn=" + std::to_string(e.turn) + ">";
+      });
+
+  py::class_<GameResult>(m, "GameResult")
+      .def_readonly("outcome", &GameResult::outcome)
+      .def_readonly("winner", &GameResult::winner)
+      .def_readonly("win_type", &GameResult::win_type)
+      .def_readonly("finishing_tile", &GameResult::finishing_tile)
+      .def_readonly("score_delta", &GameResult::score_delta)
+      .def_readonly("turns", &GameResult::turns)
+      .def_readonly("gosterge_shown_by", &GameResult::gosterge_shown_by);
+
+  py::class_<Observation>(m, "Observation")
+      .def_readonly("seat", &Observation::seat)
+      .def_readonly("turn_seat", &Observation::turn_seat)
+      .def_readonly("starting_seat", &Observation::starting_seat)
+      .def_readonly("phase", &Observation::phase)
+      .def_property_readonly("gosterge", [](const Observation& o) { return static_cast<int>(o.gosterge); })
+      .def_property_readonly("okey", [](const Observation& o) { return static_cast<int>(o.okey); })
+      .def_property_readonly("hand", [](const Observation& o) { return as_list(o.hand); })
+      .def_property_readonly("discards",
+                             [](const Observation& o) {
+                               std::vector<std::vector<int>> out;
+                               for (const auto& d : o.discards) out.emplace_back(d.begin(), d.end());
+                               return out;
+                             })
+      .def_readonly("hand_sizes", &Observation::hand_sizes)
+      .def_readonly("draw_pile_count", &Observation::draw_pile_count)
+      .def_readonly("turn_index", &Observation::turn_index)
+      .def_readonly("takeable_discard", &Observation::takeable_discard)
+      .def_readonly("gosterge_shown", &Observation::gosterge_shown)
+      .def_readonly("first_turn", &Observation::first_turn)
+      .def_readonly("legal_actions", &Observation::legal_actions)
+      .def_readonly("events", &Observation::events);
+
+  // --- Oyun ---
+  py::register_exception<IllegalAction>(m, "IllegalAction", PyExc_ValueError);
+
+  py::class_<Game>(m, "Game")
+      .def(py::init([](std::optional<RulesProfile> rules, std::uint64_t seed, int starting_seat,
+                       int max_turns) { return Game(rules_or_default(rules), seed, starting_seat, max_turns); }),
+           py::arg("rules"), py::arg("seed"), py::arg("starting_seat") = 0, py::arg("max_turns") = 1000)
+      .def_property_readonly("turn_seat", &Game::turn_seat)
+      .def_property_readonly("starting_seat", &Game::starting_seat)
+      .def_property_readonly("phase", &Game::phase)
+      .def_property_readonly("finished", &Game::finished)
+      .def_property_readonly("gosterge", [](const Game& g) { return static_cast<int>(g.gosterge()); })
+      .def_property_readonly("okey", [](const Game& g) { return static_cast<int>(g.okey()); })
+      .def_property_readonly("turn_index", &Game::turn_index)
+      .def_property_readonly("draw_pile_count", &Game::draw_pile_count)
+      .def_property_readonly("result", &Game::result)
+      .def("hand", [](const Game& g, int seat) { return as_list(g.hand(seat)); }, py::arg("seat"))
+      .def("discards",
+           [](const Game& g, int seat) {
+             const auto& d = g.discards(seat);
+             return std::vector<int>(d.begin(), d.end());
+           },
+           py::arg("seat"))
+      .def("initial_hands",
+           [](const Game& g) {
+             std::vector<std::vector<int>> out;
+             for (const auto& h : g.initial_hands()) out.push_back(as_list(h));
+             return out;
+           })
+      .def("log", &Game::log, "Tam bilgili olay günlüğü (gizli çekişler dahil)")
+      .def("legal_actions", &Game::legal_actions)
+      .def("is_legal", &Game::is_legal, py::arg("seat"), py::arg("action"))
+      .def("apply", &Game::apply, py::arg("seat"), py::arg("action"))
+      .def("observe", &Game::observe, py::arg("seat"), py::arg("include_events") = false)
+      .def("check_invariants", &Game::check_invariants);
+
+  // --- Botlar ---
+  py::class_<Bot, std::shared_ptr<Bot>>(m, "Bot")
+      .def_property_readonly("name", &Bot::name)
+      .def("act", &Bot::act, py::arg("obs"), py::arg("rng"));
+  m.def(
+      "make_bot", [](const std::string& spec) { return std::shared_ptr<Bot>(make_bot(spec)); },
+      py::arg("spec"));
+
+  m.def(
+      "play_game",
+      [](const std::vector<std::string>& specs, std::uint64_t deal_seed, int starting_seat,
+         std::uint64_t bot_seed, std::optional<RulesProfile> rules, bool check_invariants, int max_turns) {
+        auto bots = make_lineup(specs);
+        RulesProfile r = rules_or_default(rules);
+        py::gil_scoped_release release;
+        return play_game(r, deal_seed, starting_seat, raw(bots), bot_seed, check_invariants, max_turns);
+      },
+      py::arg("bot_specs"), py::arg("deal_seed"), py::arg("starting_seat"), py::arg("bot_seed"),
+      py::arg("rules") = py::none(), py::arg("check_invariants") = false, py::arg("max_turns") = 1000);
+
+  m.def(
+      "play_games",
+      [](const std::vector<std::string>& specs,
+         const std::vector<std::tuple<std::uint64_t, int, std::uint64_t>>& deals,
+         std::optional<RulesProfile> rules, bool check_invariants, int max_turns) {
+        auto bots = make_lineup(specs);
+        RulesProfile r = rules_or_default(rules);
+        std::vector<GameResult> out;
+        out.reserve(deals.size());
+        {
+          py::gil_scoped_release release;  // arena iş parçacıkları paralel çalışabilsin
+          for (const auto& [deal_seed, starting_seat, bot_seed] : deals)
+            out.push_back(play_game(r, deal_seed, starting_seat, raw(bots), bot_seed, check_invariants,
+                                    max_turns));
+        }
+        return out;
+      },
+      py::arg("bot_specs"), py::arg("deals"), py::arg("rules") = py::none(),
+      py::arg("check_invariants") = false, py::arg("max_turns") = 1000,
+      "deals: (deal_seed, starting_seat, bot_seed) listesi. GIL bırakılır.");
 }

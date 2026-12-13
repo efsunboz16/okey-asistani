@@ -37,10 +37,17 @@ if(OKEY_BUILD_TESTS)
   FetchContent_MakeAvailable(googletest)
 
   enable_testing()
-  add_executable(okey_tests tests/test_tile.cpp tests/test_rules.cpp)
+  file(GLOB OKEY_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp)
+  add_executable(okey_tests ${OKEY_TEST_SOURCES})
   target_link_libraries(okey_tests PRIVATE okey_core GTest::gtest_main)
   include(GoogleTest)
   gtest_discover_tests(okey_tests)
+endif()
+
+option(OKEY_BUILD_BENCH "Mikro kıyaslama aracını derle" ON)
+if(OKEY_BUILD_BENCH AND NOT SKBUILD)
+  add_executable(okey_bench bench/bench_main.cpp)
+  target_link_libraries(okey_bench PRIVATE okey_core)
 endif()
 
 if(OKEY_BUILD_PYTHON)
