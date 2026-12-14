@@ -1,6 +1,12 @@
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
-    "strict": true
-  }
+    "strict": true,
+    "noEmit": true,
+    // src/model, Node'un yerleşik test koşucusunda (tür silme) çalışabilsin diye modüller
+    // birbirini .ts uzantısıyla içe aktarır (docs/kararlar/0008-faz7-mobil-mvp.md).
+    "allowImportingTsExtensions": true
+  },
+  // Testler `npm test` ile Node'da koşar (node:test türleri için ek paket eklenmedi).
+  "exclude": ["node_modules", "src/**/*.test.ts"]
 }

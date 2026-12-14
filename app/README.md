@@ -3,6 +3,23 @@
 Expo (SDK 58) + React Native 0.88 + TypeScript. C++ motor, `modules/okey-engine`
 yerel paketi üzerinden JSI ile bağlanır (bkz. [ADR 0001](../docs/kararlar/0001-faz0-altyapi.md)).
 
+Faz 7, manuel girişli MVP'dir ([ADR 0008](../docs/kararlar/0008-faz7-mobil-mvp.md),
+[rapor](../docs/raporlar/faz7.md)). Taşlar ve olaylar dokunarak girilir; motor sıra sende iken önerini
+verir ve sesli okur.
+
+## Kod düzeni
+
+| Yol | İçerik |
+|---|---|
+| `App.tsx` | Ekran geçişleri, ayarlar, oturumun kaydı |
+| `src/engine/` | Yerel `analyze` çağrısının sarmalayıcısı ve JSON türleri |
+| `src/model/` | Saf TypeScript: taş kodlaması, oturum (olay günlüğü), Türkçe metinler. Testleri `*.test.ts` |
+| `src/storage/` | `expo-file-system` ile oyun günlükleri (`<belgeler>/oyunlar/<id>.json`) ve ayarlar |
+| `src/ui/` | Bileşenler ve ekranlar |
+
+Masa durumu her olaydan sonra C++ tarafında olaylardan baştan kurulur (`okey::Table`). Uygulama
+yalnız olay günlüğünü tutar.
+
 ## Android'de çalıştırma
 
 Gereksinimler: Android SDK + NDK, JDK 17. `ANDROID_HOME` ortam değişkeni ayarlı olmalı.
@@ -12,17 +29,21 @@ npm install
 npm run android          # prebuild + derleme + cihaza/emülatöre kurulum
 ```
 
-`android/` klasörü üretilir ve git'e girmez. Elle düzenlemeyin; yerel ayarları
-`app.json` veya config plugin ile yapın. Yeniden üretmek için:
-`npx expo prebuild --platform android --clean`.
+`android/` klasörü üretilir ve git'e girmez. Elle düzenlemeyin; yerel ayarları `app.json` ya da
+config plugin ile yapın. Yeniden üretmek için: `npx expo prebuild --platform android --clean`.
+Yerel bir modül eklendiğinde (ör. `expo-speech`) prebuild ve derleme yeniden yapılmalıdır.
+
+Windows notu: Metro'yu `C:\…` yolundan başlatın. Sürücü harfi küçükken (`c:\…`) Metro bağlantılı
+yerel paketi (`okey-engine`) çözemiyor.
 
 ## Denetimler
 
 ```sh
 npm run lint
 npm run typecheck
+npm test                 # src/model testleri, Node'un yerleşik test koşucusu (Node ≥ 22.18)
 ```
 
 ## iOS
 
-Mac gerektirir; henüz yapılandırılmadı (ADR 0001, madde 4).
+Mac gerektirir; henüz yapılandırılmadı (ADR 0001 madde 4, ADR 0008: Faz 7'de ertelendi).

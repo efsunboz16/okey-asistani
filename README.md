@@ -145,6 +145,7 @@ El çözücünün uzun doğrulaması (bağımsız referansla ~100.000 el):
 OKEY_SOLVER_SCALE=280 build/engine/Release/okey_tests --gtest_filter='*NoLargerSubset*'
 ```
 
-Uygulama (Android): bkz. [app/README.md](app/README.md).
+Uygulama (Android, Faz 7 manuel girişli MVP): bkz. [app/README.md](app/README.md) ve
+[docs/raporlar/faz7.md](docs/raporlar/faz7.md).
 
 Windows'ta Python eklentisi MSVC ile derlenir (python.org Python'u MSVC ile derlenmiştir).

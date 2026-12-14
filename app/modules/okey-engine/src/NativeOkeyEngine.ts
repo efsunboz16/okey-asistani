@@ -7,6 +7,17 @@ export interface Spec extends TurboModule {
   hello(who: string): string;
   okeyFromGosterge(gosterge: number): number;
   tileName(tile: number): string;
+  // Faz 7: elle girilen masa (engine/include/okey/table.hpp). events: [tür, koltuk, taş] üçlüleri,
+  // tür okey::EventType değeri (1 çekti, 2 aldı, 3 attı, 4 gösterge, 5 bitirdi). Dönüş JSON metni.
+  analyze(
+    gosterge: number,
+    startingSeat: number,
+    hand: number[],
+    events: number[],
+    engine: string,
+    budgetMs: number,
+    threads: number,
+  ): string;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('OkeyEngine');

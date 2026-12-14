@@ -38,7 +38,7 @@ jobs:
         run: uv run ruff check sim
 
   app:
-    name: Uygulama (TypeScript lint + typecheck)
+    name: Uygulama (TypeScript lint + typecheck + test)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -53,6 +53,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm test
 
   android:
     name: Android derleme (JSI C++ modülü)

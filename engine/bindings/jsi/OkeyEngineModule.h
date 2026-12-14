@@ -19,6 +19,10 @@ class OkeyEngineModule : public NativeOkeyEngineCxxSpec<OkeyEngineModule> {
   std::string hello(jsi::Runtime& rt, std::string who);
   int okeyFromGosterge(jsi::Runtime& rt, int gosterge);
   std::string tileName(jsi::Runtime& rt, int tile);
+  // Faz 7: elle girilen masa. events: [tür, koltuk, taş] üçlüleri (tür = okey::EventType değeri).
+  // Dönüş okey::analyze_table_json'un JSON metni.
+  std::string analyze(jsi::Runtime& rt, int gosterge, int startingSeat, jsi::Array hand, jsi::Array events,
+                      std::string engine, double budgetMs, int threads);
 };
 
 }  // namespace facebook::react
