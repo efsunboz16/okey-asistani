@@ -19,6 +19,8 @@ import argparse
 import json
 import math
 import os
+import sys
+import threading
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -43,6 +45,7 @@ class ArenaConfig:
     rules: str | dict | None = None  # profil adı, profil sözlüğü ya da None (klasik)
     max_turns: int = 1000
     chunk_size: int = 250
+    progress: bool = False  # her iş birimi bitince stderr'e ilerleme satırı
 
 
 def _mean_ci(values: list[float]) -> tuple[float, tuple[float, float]]:
@@ -246,9 +249,24 @@ def run_arena(cfg: ArenaConfig) -> ArenaReport:
         for start in range(0, len(deals), cfg.chunk_size):
             tasks.append((r, start, specs, deals[start : start + cfg.chunk_size]))
 
+    total_games = sum(len(t[3]) for t in tasks)
+    done = [0, 0]  # [biten iş birimi, biten oyun]
+    lock = threading.Lock()
+
     def run(task):
         r, start, specs, chunk = task
-        return r, start, oe.play_games(specs, chunk, rules, cfg.check_invariants, cfg.max_turns)
+        results = oe.play_games(specs, chunk, rules, cfg.check_invariants, cfg.max_turns)
+        if cfg.progress:
+            with lock:
+                done[0] += 1
+                done[1] += len(chunk)
+                print(
+                    f"[arena] {done[1]}/{total_games} oyun · {done[0]}/{len(tasks)} parça · "
+                    f"{time.perf_counter() - t0:.0f} s",
+                    file=sys.stderr,
+                    flush=True,
+                )
+        return r, start, results
 
     t0 = time.perf_counter()
     if cfg.workers > 1:
@@ -319,6 +337,10 @@ def main(argv: list[str] | None = None) -> ArenaReport:
     ap.add_argument("--check-invariants", action="store_true", help="her hamlede taş korunumu")
     ap.add_argument("--json", help="raporu JSON olarak yaz")
     ap.add_argument("--md", help="raporu markdown olarak yaz")
+    ap.add_argument(
+        "--chunk-size", type=int, default=250, help="iş birimi başına dağıtım (yük dengesi)"
+    )
+    ap.add_argument("--progress", action="store_true", help="ilerlemeyi stderr'e yaz")
     args = ap.parse_args(argv)
 
     cfg = ArenaConfig(
@@ -329,7 +351,11 @@ def main(argv: list[str] | None = None) -> ArenaReport:
         workers=args.workers,
         check_invariants=args.check_invariants,
         rules=args.rules,
+        chunk_size=args.chunk_size,
+        progress=args.progress,
     )
+    if cfg.chunk_size < 1:
+        ap.error("--chunk-size en az 1 olmalı")
     report = run_arena(cfg)
     md = report.to_markdown()
     print(md)

@@ -118,6 +118,7 @@ class Game {
   // Tam bilgi (simülatör, günlük ve testler için; botlara verilmez).
   const TileCounts& hand(int seat) const { return hands_[seat]; }
   const std::vector<Tile>& discards(int seat) const { return discards_[seat]; }
+  const std::vector<Tile>& pile() const { return pile_; }  // sonuncusu destenin üstü
   const std::array<TileCounts, kNumSeats>& initial_hands() const { return initial_hands_; }
   const std::vector<Event>& log() const { return log_; }
   const GameResult& result() const { return result_; }

@@ -42,7 +42,14 @@ uv run python -m sim.arena --lineup random,random,random,random --deals 100000 -
 
 Bot tanımları: `random`, `greedy`, `greedy:<eşik>`, `humanlike`, `humanlike:<sıcaklık>:<hata>`,
 `enginev1`, `enginev1:<w1>:<w2>:<w3>:<alma_payı>`,
-`enginev2`, `enginev2:<w_tehlike>:<bitiren_ağırlığı>:<savunma_eşiği>:<canlı_0/1>`.
+`enginev2`, `enginev2:<w_tehlike>:<bitiren_ağırlığı>:<savunma_eşiği>:<canlı_0/1>`,
+`enginev3`, `enginev3:<K>:<dünya>:<z>:<rakip_modeli_0/1>`, `fast` (aramanın rollout politikası).
+
+Arama botuyla arena uzun sürer; küçük parçalar yükü dengeler, `--progress` ilerlemeyi gösterir:
+
+```sh
+uv run python -m sim.arena --lineup enginev3,enginev2,enginev2,enginev2 --deals 2000 --chunk-size 25 --progress
+```
 
 El çözücü (eksik sayısı, hedef gruplar, ilerleten taşlar, ıstaka dizilimi):
 
@@ -72,6 +79,15 @@ model.hold_probabilities()[opp], model.deficiency_at_most(opp, 1)
 d = oe.decide_v2(obs)  # Engine v2: sağdakini bitirecek taştan kaçınır, gerekirse savunur
 ```
 
+İleriye dönük arama (Faz 5, Engine v3): belirlenimleştirilmiş Monte Carlo, v2'nin kararını yalnız
+anlamlı farkla değiştirir:
+
+```python
+d = oe.decide_v3(obs)  # 512 dünya, K=4, z=2; tek iş parçacığı, bütçesiz (deterministik)
+d = oe.decide_v3(obs, worlds=512, time_budget_ms=300, threads=4)  # uygulama ayarı: anytime
+d["search"]  # aday değerleri: [{"action", "mean", "se", "n"}, ...], en iyisi önce
+```
+
 Sinir ağının verisi ve eğitimi (ağırlıklar `engine/src/opponent_net_weights.cpp` içine gömülür):
 
 ```sh
@@ -90,6 +106,9 @@ build/engine/Release/okey_bench 0 solver      # yalnızca el çözücü gecikmel
 build/engine/Release/okey_bench 500 decision  # Engine v1 karar gecikmesi (500 oyun)
 build/engine/Release/okey_bench 200 opponent opp=greedy   # rakip modeli log-loss ve güncelleme süresi
 build/engine/Release/okey_bench 8000 oracle 1             # tam bilgili kahin üst sınırı (ADR 0005)
+build/engine/Release/okey_bench 8000 fast                 # rollout politikasının gücü ve hızı
+build/engine/Release/okey_bench 2000 mc 3 4 64 2          # arama: MOD(0 v1,1 kahin,2 düzgün,3 model) K DÜNYA Z
+build/engine/Release/okey_bench 600 mcq 3 4 512 2 enginev2  # aramanın kahin MC ile ölçülen kazancı (ADR 0006)
 ```
 
 El çözücünün uzun doğrulaması (bağımsız referansla ~100.000 el):

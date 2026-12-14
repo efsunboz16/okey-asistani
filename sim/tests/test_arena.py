@@ -61,3 +61,40 @@ def test_invariant_checking_runs():
 def test_lineup_must_have_four_bots():
     with pytest.raises(ValueError):
         run_arena(ArenaConfig(lineup=["greedy"] * 3, deals=1))
+
+
+def test_progress_reports_every_task_and_does_not_change_result(capsys):
+    base = ArenaConfig(lineup=["greedy", "random", "random", "random"], deals=12, seed=7)
+    quiet = run_arena(base)
+    capsys.readouterr()
+    loud = run_arena(ArenaConfig(**{**base.__dict__, "chunk_size": 5, "progress": True}))
+    lines = [ln for ln in capsys.readouterr().err.splitlines() if ln.strip()]
+    # 4 rotasyon × 3 parça (5+5+2) = 12 iş birimi; sonuncusu tamamını bildirir
+    assert len(lines) == 12
+    assert "48/48" in lines[-1]
+    assert [(p.wins, p.total_score) for p in loud.players] == [
+        (p.wins, p.total_score) for p in quiet.players
+    ]
+
+
+def test_cli_chunk_size_and_progress(capsys):
+    from sim.arena import main
+
+    report = main(
+        [
+            "--lineup",
+            "greedy,random,random,random",
+            "--deals",
+            "6",
+            "--chunk-size",
+            "2",
+            "--progress",
+            "--workers",
+            "2",
+            "--seed",
+            "8",
+        ]
+    )
+    assert report.config.chunk_size == 2
+    assert report.games == 24
+    assert "24/24" in capsys.readouterr().err

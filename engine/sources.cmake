@@ -8,6 +8,7 @@ set(OKEY_CORE_SOURCES
   ${OKEY_ENGINE_DIR}/src/hand.cpp
   ${OKEY_ENGINE_DIR}/src/hand_solver.cpp
   ${OKEY_ENGINE_DIR}/src/rng.cpp
+  ${OKEY_ENGINE_DIR}/src/search.cpp
   ${OKEY_ENGINE_DIR}/src/tile.cpp
   ${OKEY_ENGINE_DIR}/src/opponent_features.cpp
   ${OKEY_ENGINE_DIR}/src/opponent_model.cpp

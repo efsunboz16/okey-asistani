@@ -1,6 +1,9 @@
 // Basit mikro kıyaslama: okey_bench [oyun_sayısı]
 //   okey_bench N opponent [anahtar=değer ...]  rakip modeli log-loss ve güncelleme süresi
 //   okey_bench N oracle MOD [rakip_botu]        kahin üst sınırları (bench_oracle)
+//   okey_bench N fast [rakip_botu]              hızlı (rollout) politikanın gücü ve hızı
+//   okey_bench N mc MOD K DÜNYA [Z] [rakip]     düz Monte Carlo (bench_mc)
+//   okey_bench N mcq MOD K DÜNYA Z [taban]      arama değişikliklerinin kahin değeri (bench_mcq)
 // Dış bağımlılık yok; std::chrono ile ölçer.
 
 #include <algorithm>
@@ -8,7 +11,10 @@
 #include <cstdio>
 #include <cmath>
 #include <cstdlib>
+#include <atomic>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "okey/bots.hpp"
@@ -17,6 +23,7 @@
 #include "okey/hand_solver.hpp"
 #include "okey/opponent_model.hpp"
 #include "okey/opponent_net.hpp"
+#include "okey/search.hpp"
 #include "okey/win.hpp"
 
 using namespace okey;
@@ -355,6 +362,220 @@ void bench_oracle(const RulesProfile& rules, int n_games, int mode, const char* 
               mode, opp, n_games, double(wins) / n_games, double(fed) / n_games, double(changed) / n_games);
 }
 
+
+// Oyunları iş parçacıklarına böler: f(i) i'nci oyunu oynar.
+template <class F>
+void parallel_games(int n, F&& f) {
+  const int nt = std::max(1u, std::thread::hardware_concurrency());
+  std::atomic<int> next{0};
+  std::vector<std::thread> pool;
+  for (int k = 0; k < nt; ++k)
+    pool.emplace_back([&] {
+      for (int i = next++; i < n; i = next++) f(i);
+    });
+  for (auto& t : pool) t.join();
+}
+
+// Hızlı (rollout) politika: koltuk 0'da FastBot, rakipler opp; ayrıca rollout hızı.
+void bench_fast(const RulesProfile& rules, int n_games, const char* opp) {
+  std::atomic<int> wins{0}, draws{0};
+  parallel_games(n_games, [&](int i) {
+    auto b0 = make_bot("fast"), b1 = make_bot(opp), b2 = make_bot(opp), b3 = make_bot(opp);
+    std::array<Bot*, 4> bots = {b0.get(), b1.get(), b2.get(), b3.get()};
+    const GameResult r = play_game(rules, 777000 + i, i % 4, bots, static_cast<std::uint64_t>(i) * 31);
+    wins += r.outcome == Outcome::Win && r.winner == 0;
+    draws += r.outcome != Outcome::Win;
+  });
+  std::printf("fast vs 3x%s, %d oyun: kazanma %.4f, berabere %.4f\n", opp, n_games, double(wins) / n_games,
+              double(draws) / n_games);
+  // Rollout hızı: dağıtımdan sonuna.
+  {
+    long turns = 0;
+    int finished = 0;
+    const int n = 4000;
+    auto t0 = Clock::now();
+    for (int i = 0; i < n; ++i) {
+      Game g(rules, 5000 + i, i % 4);
+      World w = world_from_game(g);
+      const RolloutResult r = rollout(w, rules);
+      turns += r.turns;
+      finished += r.winner >= 0;
+    }
+    const double s = seconds_since(t0);
+    std::printf("rollout (dağıtımdan): %.1f µs/oyun, %.2f µs/tur, ort %.1f tur, bitiş %.3f\n",
+                s * 1e6 / n, s * 1e6 / turns, double(turns) / n, double(finished) / n);
+  }
+}
+
+// Düz Monte Carlo: koltuk 0 aramayla oynar, rakipler opp.
+//   MOD 0: düz v1 (karşılaştırma)
+//   MOD 1: kahin determinizasyon (rakiplerin gerçek elleri; deste sırası karıştırılır)
+//   MOD 2: gözlemden düzgün örnekleme
+//   MOD 3: gözlemden rakip modeli (sinir ağı) ile örnekleme
+// Adaylar: atışta v1'in en iyi K atışı, çekme evresinde çek / al. Bitiş ve gösterge v1'den.
+// z > 0: aramanın en iyisi v1'in seçimini eşli farkın z standart hatasından fazla geçmiyorsa v1 kalır.
+void bench_mc(const RulesProfile& rules, int n_games, int mode, int k, int worlds, double z, const char* opp) {
+  std::atomic<int> wins{0}, draws{0}, searched{0}, changed{0};
+  std::atomic<long> score{0};
+  std::mutex mu;
+  std::vector<double> us;
+  parallel_games(n_games, [&](int i) {
+    auto b1 = make_bot(opp), b2 = make_bot(opp), b3 = make_bot(opp);
+    std::array<Bot*, 4> bots = {nullptr, b1.get(), b2.get(), b3.get()};
+    EngineBotV1 v1;
+    Game g(rules, 777000 + i, i % 4);
+    std::array<Rng, 4> rngs{Rng(i * 4 + 0), Rng(i * 4 + 1), Rng(i * 4 + 2), Rng(i * 4 + 3)};
+    std::vector<double> local_us;
+    while (!g.finished()) {
+      const int s = g.turn_seat();
+      if (s != 0) {
+        g.apply(s, bots[s]->act(g.observe(s, bots[s]->needs_events()), rngs[s]));
+        continue;
+      }
+      const Observation obs = g.observe(0, true);
+      Action a = v1.act(obs, rngs[0]);
+      if (mode > 0 && a.type != ActionType::Finish && a.type != ActionType::ShowGosterge) {
+        std::vector<Action> cands;
+        if (obs.phase == Phase::Draw) {
+          for (const auto& la : obs.legal_actions)
+            if (la.type == ActionType::DrawPile || la.type == ActionType::TakeDiscard) cands.push_back(la);
+        } else {
+          const Decision d = decide_v1(obs, Tracker::from_observation(obs));
+          for (const auto& e : d.discards) {
+            if (static_cast<int>(cands.size()) >= k) break;
+            cands.push_back(Action::discard(e.tile));
+          }
+        }
+        if (cands.size() > 1) {
+          const World base = world_from_game(g);
+          const Tracker tracker = Tracker::from_observation(obs);
+          SeatTileProbs hold{};
+          if (mode == 3) {
+            const OpponentFeatureBuilder fb(obs);
+            for (int q = 1; q < kNumSeats; ++q) hold[q] = predict_opponent(fb, q).hold;
+          }
+          Determinizer det = [&](int, Rng& rng) {
+            if (mode == 2) return sample_world(obs, tracker, nullptr, rng);
+            if (mode == 3) return sample_world(obs, tracker, &hold, rng);
+            World w = base;
+            rng.shuffle(w.pile);
+            return w;
+          };
+          MonteCarloParams mp;
+          mp.worlds = worlds;
+          mp.seed = static_cast<std::uint64_t>(i) * 1000 + g.turn_index() * 2 + (obs.phase == Phase::Draw);
+          auto t0 = Clock::now();
+          const auto res = monte_carlo(0, cands, det, rules, mp);
+          local_us.push_back(seconds_since(t0) * 1e6);
+          const Action before = a;
+          const CandidateValue* mine = nullptr;
+          for (const auto& cv : res)
+            if (cv.action == before) mine = &cv;
+          if (mine == nullptr || res.front().mean - mine->mean > z * mine->se) a = res.front().action;
+          ++searched;
+          changed += !(a == before);
+        }
+      }
+      g.apply(0, a);
+    }
+    const GameResult& r = g.result();
+    wins += r.outcome == Outcome::Win && r.winner == 0;
+    draws += r.outcome != Outcome::Win;
+    score += r.score_delta[0];
+    std::lock_guard<std::mutex> lock(mu);
+    us.insert(us.end(), local_us.begin(), local_us.end());
+  });
+  std::printf("mc mod %d, K=%d, dünya=%d, z=%.1f, rakipler %s, %d oyun: kazanma %.4f, berabere %.4f, puan %.4f, "
+              "arama %.1f/oyun, değişen %.2f/oyun\n",
+              mode, k, worlds, z, opp, n_games, double(wins) / n_games, double(draws) / n_games,
+              double(score) / n_games, double(searched) / n_games, double(changed) / n_games);
+  if (!us.empty()) report_latency("arama süresi (karar başına)", us);
+}
+
+// Arama değişikliklerinin kalitesi (düşük varyanslı ölçüm): koltuk 0'da taban motor (enginev1 ya
+// da enginev2) oynar, rakipler enginev1; oyun akışı aramadan etkilenmez. Her kararda gerçekçi arama
+// (MOD 2 düzgün, 3 sinir ağı) çalıştırılır; tabanın seçimini değiştirmek isteyince iki hamle kahin
+// Monte Carlo ile (rakiplerin gerçek elleri, 1000 dünya, ortak rastgele sayılar) puanlanır.
+// Çıktı: oyun başına değişiklik, değişiklik başına kahin değer farkı (puan) ve oyun başına toplam.
+void bench_mcq(const RulesProfile& rules, int n_games, int mode, int k, int worlds, double z, const char* base) {
+  const bool v2 = std::string(base) == "enginev2";
+  std::atomic<int> searched{0};
+  std::mutex mu;
+  std::vector<double> diffs;
+  std::vector<int> kinds;  // 0 atış, 1 çekme evresi
+  parallel_games(n_games, [&](int i) {
+    auto b0 = make_bot(base), b1 = make_bot("enginev1"), b2 = make_bot("enginev1"), b3 = make_bot("enginev1");
+    std::array<Bot*, 4> bots = {b0.get(), b1.get(), b2.get(), b3.get()};
+    Game g(rules, 777000 + i, i % 4);
+    std::array<Rng, 4> rngs{Rng(i * 4 + 0), Rng(i * 4 + 1), Rng(i * 4 + 2), Rng(i * 4 + 3)};
+    std::vector<double> local;
+    std::vector<int> local_kinds;
+    while (!g.finished()) {
+      const int s = g.turn_seat();
+      const Observation obs = g.observe(s, bots[s]->needs_events());
+      const Action a = bots[s]->act(obs, rngs[s]);
+      if (s == 0 && a.type != ActionType::Finish && a.type != ActionType::ShowGosterge) {
+        EngineV3Params p;
+        p.candidates = k;
+        p.z = z;
+        p.use_model = mode == 3;
+        p.mc.worlds = worlds;
+        p.mc.seed = static_cast<std::uint64_t>(i) * 7919 + 1;
+        std::vector<CandidateValue> values;
+        Action chosen = a;
+        if (v2) {
+          chosen = decide_v3(obs, p, &values).action;
+        } else {
+          // v1 tabanı: v2 parametreleri model terimleri kapalı (v2 = v1, test_decision).
+          p.base.wait_weight = 0.0;
+          p.base.defense_threshold = 2.0;
+          chosen = decide_v3(obs, p, &values).action;
+        }
+        if (!values.empty()) ++searched;
+        if (!(chosen == a)) {
+          const World truth = world_from_game(g);
+          Determinizer det = [&](int, Rng& rng) {
+            World w = truth;
+            rng.shuffle(w.pile);
+            return w;
+          };
+          MonteCarloParams op;
+          op.worlds = 1000;
+          op.seed = static_cast<std::uint64_t>(i) * 104729 + g.turn_index();
+          const auto res = monte_carlo(0, {a, chosen}, det, rules, op);
+          double va = 0, vc = 0;
+          for (const auto& cv : res) (cv.action == a ? va : vc) = cv.mean;
+          local.push_back(vc - va);
+          local_kinds.push_back(obs.phase == Phase::Draw);
+        }
+      }
+      g.apply(s, a);
+    }
+    std::lock_guard<std::mutex> lock(mu);
+    diffs.insert(diffs.end(), local.begin(), local.end());
+    kinds.insert(kinds.end(), local_kinds.begin(), local_kinds.end());
+  });
+  for (int kind = -1; kind <= 1; ++kind) {
+    double m = 0, m2 = 0;
+    int n = 0, pos = 0;
+    for (std::size_t j = 0; j < diffs.size(); ++j) {
+      if (kind >= 0 && kinds[j] != kind) continue;
+      m += diffs[j];
+      m2 += diffs[j] * diffs[j];
+      pos += diffs[j] > 0;
+      ++n;
+    }
+    const double mean = n ? m / n : 0.0;
+    const double se = n > 1 ? std::sqrt(std::max(0.0, m2 / n - mean * mean) / (n - 1)) : 0.0;
+    const char* label = kind < 0 ? "tümü" : kind == 0 ? "atış" : "çekme";
+    std::printf("mcq mod %d, K=%d, dünya=%d, z=%.1f, taban %s, %d oyun [%s]: değişiklik %.3f/oyun, "
+                "kahin farkı %.4f ± %.4f puan/değişiklik (iyileşen %.0f%%), oyun başına %+.4f puan\n",
+                mode, k, worlds, z, base, n_games, label, double(n) / n_games, mean, se,
+                n ? 100.0 * pos / n : 0.0, m / n_games);
+  }
+  std::printf("  arama %.1f/oyun\n", double(searched) / n_games);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -370,6 +591,20 @@ int main(int argc, char** argv) {
   }
   if (argc > 3 && std::string(argv[2]) == "oracle") {
     bench_oracle(rules, n_games, std::atoi(argv[3]), argc > 4 ? argv[4] : "enginev1");
+    return 0;
+  }
+  if (argc > 2 && std::string(argv[2]) == "fast") {
+    bench_fast(rules, n_games, argc > 3 ? argv[3] : "enginev1");
+    return 0;
+  }
+  if (argc > 5 && std::string(argv[2]) == "mc") {
+    bench_mc(rules, n_games, std::atoi(argv[3]), std::atoi(argv[4]), std::atoi(argv[5]),
+             argc > 6 ? std::atof(argv[6]) : 0.0, argc > 7 ? argv[7] : "enginev1");
+    return 0;
+  }
+  if (argc > 6 && std::string(argv[2]) == "mcq") {
+    bench_mcq(rules, n_games, std::atoi(argv[3]), std::atoi(argv[4]), std::atoi(argv[5]), std::atof(argv[6]),
+              argc > 7 ? argv[7] : "enginev1");
     return 0;
   }
   if (argc > 2 && std::string(argv[2]) == "decision") {

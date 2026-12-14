@@ -15,6 +15,7 @@
 #include "okey/opponent_model.hpp"
 #include "okey/opponent_net.hpp"
 #include "okey/rules.hpp"
+#include "okey/search.hpp"
 #include "okey/tile.hpp"
 #include "okey/tracker.hpp"
 #include "okey/version.hpp"
@@ -612,6 +613,46 @@ PYBIND11_MODULE(okey_engine, m) {
       py::arg("defense_threshold") = EngineV2Params{}.defense_threshold,
       py::arg("live_ukeire") = EngineV2Params{}.live_ukeire,
       "Engine v2 kararı (rakip modeli sinir ağıyla). obs olaylarla alınmalı.");
+
+  m.def(
+      "decide_v3",
+      [](const Observation& obs, int candidates, int worlds, double z, bool use_model, double time_budget_ms,
+         int threads, std::uint64_t seed) {
+        if (obs.rules == nullptr) throw py::value_error("gözlem bir oyundan alınmalı");
+        if (candidates < 1 || worlds < 1 || threads < 1) throw py::value_error("candidates, worlds, threads >= 1 olmalı");
+        EngineV3Params p;
+        p.candidates = candidates;
+        p.z = z;
+        p.use_model = use_model;
+        p.mc.worlds = worlds;
+        p.mc.time_budget_ms = time_budget_ms;
+        p.mc.threads = threads;
+        p.mc.seed = seed;
+        std::vector<CandidateValue> values;
+        Decision d;
+        {
+          py::gil_scoped_release release;
+          d = decide_v3(obs, p, &values);
+        }
+        py::dict out = decision_to_dict(d);
+        py::list search;
+        for (const auto& v : values) {
+          py::dict x;
+          x["action"] = v.action;
+          x["mean"] = v.mean;
+          x["se"] = v.se;
+          x["n"] = v.n;
+          search.append(x);
+        }
+        out["search"] = search;
+        return out;
+      },
+      py::arg("obs"), py::arg("candidates") = EngineV3Params{}.candidates,
+      py::arg("worlds") = EngineV3Params{}.mc.worlds, py::arg("z") = EngineV3Params{}.z,
+      py::arg("use_model") = EngineV3Params{}.use_model, py::arg("time_budget_ms") = 0.0, py::arg("threads") = 1,
+      py::arg("seed") = EngineV3Params{}.mc.seed,
+      "Engine v3 kararı (v2 + düz Monte Carlo arama). 'search': aday değerleri (en iyiden kötüye; "
+      "arama yapılmadıysa boş). time_budget_ms > 0 ise bütçe dolunca durur (en az 16 dünya).");
 
   m.def(
       "predict_opponent",

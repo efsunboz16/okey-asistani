@@ -2,6 +2,7 @@
 
 #include "okey/decision.hpp"
 #include "okey/hand_solver.hpp"
+#include "okey/search.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -223,6 +224,7 @@ std::unique_ptr<Bot> make_bot(const std::string& spec) {
   const std::string& kind = parts[0];
   try {
     if (kind == "random" && parts.size() == 1) return std::make_unique<RandomBot>();
+    if (kind == "fast" && parts.size() == 1) return std::make_unique<FastBot>();
     if (kind == "greedy" && parts.size() <= 2)
       return std::make_unique<GreedyBot>(parts.size() == 2 ? std::stod(parts[1]) : 5.0);
     if (kind == "humanlike" && parts.size() <= 3) {
@@ -249,6 +251,17 @@ std::unique_ptr<Bot> make_bot(const std::string& spec) {
         p.live_ukeire = std::stoi(parts[4]) != 0;
       }
       return std::make_unique<EngineBotV2>(p);
+    }
+    if (kind == "enginev3" && (parts.size() == 1 || parts.size() == 5)) {
+      EngineV3Params p;
+      if (parts.size() == 5) {
+        p.candidates = std::stoi(parts[1]);
+        p.mc.worlds = std::stoi(parts[2]);
+        p.z = std::stod(parts[3]);
+        p.use_model = std::stoi(parts[4]) != 0;
+        if (p.candidates < 1 || p.mc.worlds < 1) throw std::invalid_argument("enginev3");
+      }
+      return std::make_unique<EngineBotV3>(p);
     }
   } catch (const std::logic_error&) {
     throw std::invalid_argument("geçersiz bot parametresi: " + spec);
