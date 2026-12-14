@@ -55,12 +55,18 @@ class HumanLikeBot : public GreedyBot {
 };
 
 // "random", "greedy", "greedy:<eşik>", "humanlike", "humanlike:<sıcaklık>:<hata>",
-// "enginev1", "enginev1:<w1>:<w2>:<w3>:<alma_payı>"
+// "enginev1", "enginev1:<w1>:<w2>:<w3>:<alma_payı>",
+// "enginev2", "enginev2:<w3>:<yakınlık_çarpanı>:<savunma_eşiği>:<savunma_ağırlığı>:<canlı_ilerleten 0/1>"
 std::unique_ptr<Bot> make_bot(const std::string& spec);
 
 // Bir taşın eldeki diğer taşlarla bağ skoru (yüksek = gruba yakın).
 // Okey (joker) için çok büyük bir değer döner.
 double tile_affinity(const TileCounts& hand, Tile tile, Tile okey, const RulesProfile& rules);
+
+// Açgözlü botun alma kuralı (rakip modeli de kullanır). hand14: çekmeden önceki el,
+// taken: soldan alınabilecek taş.
+bool greedy_should_take(const TileCounts& hand14, Tile taken, Tile okey, const RulesProfile& rules,
+                        double take_threshold = 5.0);
 
 // Bir oyunu dört botla sonuna kadar oynar. bot_seed botların rastgeleliğini belirler.
 // check_invariants: her hamleden sonra taş korunumunu doğrular (ihlalde runtime_error).

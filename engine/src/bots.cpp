@@ -1,6 +1,7 @@
 #include "okey/bots.hpp"
 
 #include "okey/decision.hpp"
+#include "okey/hand_solver.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -99,31 +100,29 @@ Action greedy_discard(const Observation& obs) {
   return best->first;
 }
 
-// Taşı alınca hemen bitirilebiliyor mu?
-bool enables_finish(const Observation& obs, Tile t) {
-  TileCounts h = obs.hand;
-  ++h[t];
-  return !finish_options(h, obs.okey, *obs.rules).empty();
-}
-
 }  // namespace
 
 double tile_affinity(const TileCounts& hand, Tile tile, Tile okey, const RulesProfile& rules) {
   const int v = effective_value(tile, okey);
   if (v < 0) return kJokerAffinity;
   const bool wrap = rules.gruplar.seri_12_13_1_gecerli;
-  double score = 0.0;
-  bool skipped_self = false;
-  for (int t = 0; t < kNumTileTypes; ++t) {
-    for (int k = 0; k < hand[t]; ++k) {
-      if (t == tile && !skipped_self) {
-        skipped_self = true;  // taşın kendisi
-        continue;
-      }
-      const int u = effective_value(static_cast<Tile>(t), okey);
-      if (u < 0) continue;  // joker bağ sayılmaz
-      score += pair_affinity(v, u, wrap);
-    }
+  // Etkin değer başına sayı (sahte okey okeyin değerinde, joker bağ sayılmaz), taşın kendisi hariç.
+  // Bağ yalnızca aynı değer, aynı renkte 1-2 uzak ve aynı sayı başka renk için sıfırdan büyük:
+  // yalnızca bu komşular toplanır (pair_affinity ile aynı değerler).
+  auto count = [&](int value) {
+    int c = (value == okey) ? 0 : hand[value];
+    if (value == okey) c += hand[kFakeOkey];
+    return c;
+  };
+  const int color = v / kNumNumbers, number = v % kNumNumbers + 1;
+  double score = pair_affinity(v, v, wrap) * (count(v) - 1);
+  for (int c = 0; c < kNumColors; ++c)
+    if (c != color) score += pair_affinity(v, c * kNumNumbers + number - 1, wrap) * count(c * kNumNumbers + number - 1);
+  for (int n = 1; n <= kNumNumbers; ++n) {
+    if (n == number) continue;
+    const int u = color * kNumNumbers + n - 1;
+    const int c = count(u);
+    if (c > 0) score += pair_affinity(v, u, wrap) * c;
   }
   return score;
 }
@@ -138,23 +137,31 @@ Action RandomBot::act(const Observation& obs, Rng& rng) {
 
 // --- GreedyBot ---
 
+bool greedy_should_take(const TileCounts& hand14, Tile t, Tile okey, const RulesProfile& rules,
+                        double take_threshold) {
+  if (t == okey) return true;
+  TileCounts h = hand14;
+  ++h[t];
+  // Kural: alınca hemen bitiyorsa al; değilse taş yeterince bağlıysa ve hemen geri atılmayacaksa al.
+  // Ucuz olan yakınlık koşulu önce sınanır; sonuç aynıdır.
+  const double take_score = tile_affinity(h, t, okey, rules);
+  if (take_score >= take_threshold) {
+    // Alındıktan sonra hemen atılacak taşı alma: aksi halde taş masada döner durur.
+    // greedy_discard ile aynı seçim: en düşük skor, eşitlikte büyük kimlik.
+    for (int u = 0; u < kNumTileTypes; ++u) {
+      if (h[u] == 0 || u == t || u == okey) continue;
+      const double s = tile_affinity(h, static_cast<Tile>(u), okey, rules);
+      if (s < take_score || (s == take_score && u > t)) return true;
+    }
+  }
+  // Alınca hemen bitiyor mu (finish_options boş değil <=> eksik 0; eşikli arama çok daha hızlı).
+  return has_deficiency_below(h, okey, rules, 1);
+}
+
 bool GreedyBot::should_take(const Observation& obs) const {
   if (obs.takeable_discard < 0) return false;
-  const Tile t = static_cast<Tile>(obs.takeable_discard);
-  if (t == obs.okey) return true;
-  if (enables_finish(obs, t)) return true;
-  TileCounts h = obs.hand;
-  ++h[t];
-  const double take_score = tile_affinity(h, t, obs.okey, *obs.rules);
-  if (take_score < take_threshold_) return false;
-  // Alındıktan sonra hemen atılacak taşı alma: aksi halde taş masada döner durur.
-  // greedy_discard ile aynı seçim: en düşük skor, eşitlikte büyük kimlik.
-  for (int u = 0; u < kNumTileTypes; ++u) {
-    if (h[u] == 0 || u == t || u == obs.okey) continue;
-    const double s = tile_affinity(h, static_cast<Tile>(u), obs.okey, *obs.rules);
-    if (s < take_score || (s == take_score && u > t)) return true;
-  }
-  return false;
+  return greedy_should_take(obs.hand, static_cast<Tile>(obs.takeable_discard), obs.okey, *obs.rules,
+                            take_threshold_);
 }
 
 Action GreedyBot::act(const Observation& obs, Rng& /*rng*/) {
@@ -232,6 +239,16 @@ std::unique_ptr<Bot> make_bot(const std::string& spec) {
         p.take_margin = std::stoi(parts[4]);
       }
       return std::make_unique<EngineBotV1>(p);
+    }
+    if (kind == "enginev2" && (parts.size() == 1 || parts.size() == 5)) {
+      EngineV2Params p;
+      if (parts.size() == 5) {
+        p.base.w_danger = std::stod(parts[1]);
+        p.wait_weight = std::stod(parts[2]);
+        p.defense_threshold = std::stod(parts[3]);
+        p.live_ukeire = std::stoi(parts[4]) != 0;
+      }
+      return std::make_unique<EngineBotV2>(p);
     }
   } catch (const std::logic_error&) {
     throw std::invalid_argument("geçersiz bot parametresi: " + spec);

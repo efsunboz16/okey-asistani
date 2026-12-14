@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstdlib>
 
 #include "okey/bots.hpp"
 #include "test_util.hpp"
@@ -194,6 +195,69 @@ TEST(PlayGame, GreedyNeverDiscardsOkey) {
       Action a = b->act(g.observe(s), rng);
       ASSERT_FALSE(a.type == ActionType::Discard && a.tile == g.okey());
       g.apply(s, a);
+    }
+  }
+}
+
+namespace {
+
+// Yakınlık skorunun tanımı (ilk sürüm): eldeki her taşla ikili bağ toplamı, taşın kendisi bir kez hariç.
+double affinity_reference(const TileCounts& hand, Tile tile, Tile okey, const RulesProfile& rules) {
+  auto eff = [&](int t) { return t == okey ? -1 : (t == kFakeOkey ? okey : t); };
+  const int v = eff(tile);
+  if (v < 0) return 1e6;
+  const bool wrap = rules.gruplar.seri_12_13_1_gecerli;
+  double score = 0.0;
+  bool skipped = false;
+  for (int t = 0; t < kNumTileTypes; ++t)
+    for (int k = 0; k < hand[t]; ++k) {
+      if (t == tile && !skipped) {
+        skipped = true;
+        continue;
+      }
+      const int u = eff(t);
+      if (u < 0) continue;
+      if (u == v) {
+        score += 2.0;
+        continue;
+      }
+      const int ca = v / kNumNumbers, cb = u / kNumNumbers, na = v % kNumNumbers + 1, nb = u % kNumNumbers + 1;
+      if (ca != cb) {
+        score += na == nb ? 3.0 : 0.0;
+        continue;
+      }
+      int d = std::abs(na - nb);
+      if (wrap) {
+        if (na == 1) d = std::min(d, 14 - nb);
+        if (nb == 1) d = std::min(d, 14 - na);
+      }
+      score += d == 1 ? 3.0 : d == 2 ? 1.0 : 0.0;
+    }
+  return score;
+}
+
+}  // namespace
+
+TEST(Bots, AffinityMatchesDefinitionOnRandomHands) {
+  Rng rng(17);
+  RulesProfile no_wrap = klasik_profile();
+  no_wrap.gruplar.seri_12_13_1_gecerli = false;
+  for (int i = 0; i < 20000; ++i) {
+    TileCounts h{};
+    int n = 14 + static_cast<int>(rng.below(2));
+    while (n > 0) {
+      const int t = static_cast<int>(rng.below(kNumTileTypes));
+      if (h[t] < 2) {
+        ++h[t];
+        --n;
+      }
+    }
+    const Tile okey = static_cast<Tile>(rng.below(kNumNormalTypes));
+    const RulesProfile& r = (i % 2) ? klasik_profile() : no_wrap;
+    for (int t = 0; t < kNumTileTypes; ++t) {
+      if (h[t] == 0) continue;
+      ASSERT_EQ(tile_affinity(h, static_cast<Tile>(t), okey, r), affinity_reference(h, static_cast<Tile>(t), okey, r))
+          << "taş " << t << " okey " << okey;
     }
   }
 }

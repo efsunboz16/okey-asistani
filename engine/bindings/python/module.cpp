@@ -3,6 +3,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 #include <tuple>
 #include <vector>
 
@@ -10,6 +11,9 @@
 #include "okey/decision.hpp"
 #include "okey/game.hpp"
 #include "okey/hand_solver.hpp"
+#include "okey/opponent_features.hpp"
+#include "okey/opponent_model.hpp"
+#include "okey/opponent_net.hpp"
 #include "okey/rules.hpp"
 #include "okey/tile.hpp"
 #include "okey/tracker.hpp"
@@ -530,6 +534,57 @@ PYBIND11_MODULE(okey_engine, m) {
   m.def("initial_pile_count", [](std::optional<RulesProfile> rules) { return initial_pile_count(rules_or_default(rules)); },
         py::arg("rules") = py::none());
 
+  // --- Faz 4: rakip modeli ---
+  m.attr("OPPONENT_FEATURE_COUNT") = kOpponentFeatureCount;
+  m.attr("OPPONENT_RECORD_SIZE") = kOpponentRecordSize;
+  m.def(
+      "generate_opponent_dataset",
+      [](const std::vector<std::string>& bot_pool, int games, std::uint64_t seed, double points_per_game,
+         std::optional<RulesProfile> rules) {
+        OpponentDatasetOptions o;
+        o.bot_pool = bot_pool;
+        o.games = games;
+        o.seed = seed;
+        o.points_per_game = points_per_game;
+        const RulesProfile r = rules_or_default(rules);
+        std::vector<std::uint8_t> data;
+        {
+          py::gil_scoped_release release;  // işçi süreçleri/iş parçacıkları paralel çalışabilsin
+          data = generate_opponent_dataset(r, o);
+        }
+        return py::bytes(reinterpret_cast<const char*>(data.data()), data.size());
+      },
+      py::arg("bot_pool"), py::arg("games"), py::arg("seed"), py::arg("points_per_game") = 3.0,
+      py::arg("rules") = py::none(),
+      "Rakip modeli eğitim verisi: OPPONENT_RECORD_SIZE baytlık kayıtlar "
+      "(özellikler, tutma hedefi, maske, eksik sayısı, bitiren taşlar).");
+
+  py::class_<OpponentModel>(m, "OpponentModel")
+      .def_static(
+          "from_observation",
+          [](const Observation& obs, int particles, std::uint64_t seed, bool use_behavior) {
+            if (obs.rules == nullptr) throw py::value_error("gözlem bir oyundan alınmalı");
+            OpponentModelParams p;
+            p.particles = particles;
+            p.seed = seed;
+            p.use_behavior = use_behavior;
+            return OpponentModel::from_observation(obs, p);
+          },
+          py::arg("obs"), py::arg("particles") = OpponentModelParams{}.particles, py::arg("seed") = 1,
+          py::arg("use_behavior") = true)
+      .def("apply", &OpponentModel::apply, py::arg("event"))
+      .def("hold_probabilities",
+           [](const OpponentModel& m) {
+             const SeatTileProbs p = m.hold_probabilities();
+             std::vector<std::vector<double>> out;
+             for (const auto& row : p) out.emplace_back(row.begin(), row.end());
+             return out;
+           })
+      .def("deficiency_at_most", &OpponentModel::deficiency_at_most, py::arg("seat"), py::arg("k"),
+           py::arg("max_particles") = 64)
+      .def_property_readonly("effective_sample_size", &OpponentModel::effective_sample_size)
+      .def_property_readonly("particle_count", &OpponentModel::particle_count);
+
   m.def(
       "decide_v1",
       [](const Observation& obs, double w1, double w2, double w3, int margin) {
@@ -540,4 +595,38 @@ PYBIND11_MODULE(okey_engine, m) {
       py::arg("w_ukeire") = EngineParams{}.w_ukeire, py::arg("w_danger") = EngineParams{}.w_danger,
       py::arg("take_margin") = EngineParams{}.take_margin,
       "Engine v1 kararı: hamle, gerekçe anahtarı, eksik/ilerleten ve atış adayları. obs olaylarla alınmalı.");
+
+  m.def(
+      "decide_v2",
+      [](const Observation& obs, double w_danger, double wait_weight, double defense_threshold, bool live_ukeire) {
+        if (obs.rules == nullptr) throw py::value_error("gözlem bir oyundan alınmalı");
+        EngineV2Params p;
+        p.base.w_danger = w_danger;
+        p.wait_weight = wait_weight;
+        p.defense_threshold = defense_threshold;
+        p.live_ukeire = live_ukeire;
+        return decision_to_dict(decide_v2(obs, p));
+      },
+      py::arg("obs"), py::arg("w_danger") = EngineV2Params{}.base.w_danger,
+      py::arg("wait_weight") = EngineV2Params{}.wait_weight,
+      py::arg("defense_threshold") = EngineV2Params{}.defense_threshold,
+      py::arg("live_ukeire") = EngineV2Params{}.live_ukeire,
+      "Engine v2 kararı (rakip modeli sinir ağıyla). obs olaylarla alınmalı.");
+
+  m.def(
+      "predict_opponent",
+      [](const Observation& obs, int opp) {
+        if (obs.rules == nullptr) throw py::value_error("gözlem bir oyundan alınmalı");
+        if (opp == obs.seat || opp < 0 || opp >= kNumSeats) throw py::value_error("geçersiz rakip koltuğu");
+        const OpponentFeatureBuilder fb(obs);
+        const OpponentPrediction pr = predict_opponent(fb, opp);
+        py::dict d;
+        d["hold"] = std::vector<double>(pr.hold.begin(), pr.hold.end());
+        d["deficiency"] = std::vector<double>(pr.deficiency.begin(), pr.deficiency.end());
+        d["wait"] = std::vector<double>(pr.wait.begin(), pr.wait.end());
+        d["close"] = pr.close();
+        return d;
+      },
+      py::arg("obs"), py::arg("opp"),
+      "Rakip modeli tahmini: tutma (53), eksik dağılımı (7), bitiren taş (53), yakınlık.");
 }

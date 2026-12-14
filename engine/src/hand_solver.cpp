@@ -753,6 +753,13 @@ int for_each_improving(const TileCounts& hand14, Tile okey, const RulesProfile& 
 
 }  // namespace
 
+bool has_deficiency_below(const TileCounts& hand, Tile okey, const RulesProfile& rules, int d) {
+  const int n = tile_count(hand);
+  if (n != kTarget && n != kTarget + 1) throw std::invalid_argument("deficiency: el 14 ya da 15 taş olmalı");
+  if (d <= 0) return false;
+  return deficiency_below(hand, okey, rules, d);
+}
+
 std::vector<Tile> improving_tiles(const TileCounts& hand14, Tile okey, const RulesProfile& rules) {
   std::vector<Tile> out;
   for_each_improving(hand14, okey, rules, nullptr, [&](Tile u) { out.push_back(u); });

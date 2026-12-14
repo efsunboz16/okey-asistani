@@ -7,6 +7,7 @@
 
 #include "okey/decision.hpp"
 #include "okey/hand_solver.hpp"
+#include "okey/opponent_net.hpp"
 #include "test_util.hpp"
 
 using namespace okey;
@@ -43,7 +44,7 @@ const std::set<std::string>& known_keys() {
       "gosterge_goster",   "bitir_normal",        "bitir_okey_atarak",   "bitir_cift",
       "bitir_okey_atarak_cift", "al_okey",        "al_bitiriyor",        "al_eksik_azaliyor",
       "al_ilerleten_artiyor",   "al_zorunlu",     "cek_desteden",        "at_en_az_eksik",
-      "at_ilerleten_en_cok",    "at_tehlikeden_kacin", "at_zorunlu"};
+      "at_ilerleten_en_cok",    "at_tehlikeden_kacin", "at_zorunlu",        "at_savunma"};
   return keys;
 }
 
@@ -287,4 +288,84 @@ TEST(EngineBotV1, SpecParsing) {
   EXPECT_TRUE(make_bot("enginev1:10:0.5:2:4")->needs_events());
   EXPECT_THROW(make_bot("enginev1:1:2"), std::invalid_argument);
   EXPECT_FALSE(make_bot("greedy")->needs_events());
+}
+
+// --- Engine v2 ---
+
+namespace {
+
+// Koltuk 0 ve 2'de verilen bot, 1 ve 3'te enginev1; her hamlede f(gözlem, hamle) çağrılır.
+template <class F>
+void play_v2_games(const std::string& spec, int games, F&& f) {
+  auto e0 = make_bot(spec), e2 = make_bot(spec), v1 = make_bot("enginev1"), v3 = make_bot("enginev1");
+  std::array<Bot*, kNumSeats> bots = {e0.get(), v1.get(), e2.get(), v3.get()};
+  for (int seed = 0; seed < games; ++seed) {
+    Game g(klasik_profile(), static_cast<std::uint64_t>(seed) + 900, seed % 4);
+    std::array<Rng, kNumSeats> rngs = {Rng(seed), Rng(seed + 1), Rng(seed + 2), Rng(seed + 3)};
+    while (!g.finished()) {
+      const int s = g.turn_seat();
+      const Observation obs = g.observe(s, bots[s]->needs_events());
+      const Action a = bots[s]->act(obs, rngs[s]);
+      ASSERT_TRUE(g.is_legal(s, a)) << action_type_name(a.type) << " " << a.tile;
+      if (s % 2 == 0) f(obs, a);
+      g.apply(s, a);
+      ASSERT_TRUE(g.check_invariants());
+    }
+    EXPECT_NE(g.result().outcome, Outcome::Aborted);
+  }
+}
+
+}  // namespace
+
+TEST(EngineBotV2, PlaysLegalGamesAndNeverDiscardsOkey) {
+  int decisions = 0;
+  play_v2_games("enginev2", 30, [&](const Observation& obs, const Action& a) {
+    if (a.type == ActionType::Discard) ASSERT_NE(a.tile, obs.okey) << "motor okey attı";
+    const Decision d = decide_v2(obs);
+    ASSERT_EQ(d.action, a);
+    ASSERT_TRUE(known_keys().count(d.explanation_key)) << "bilinmeyen anahtar: " << d.explanation_key;
+    ++decisions;
+  });
+  EXPECT_GT(decisions, 500);
+}
+
+// Model terimleri kapalıyken (bitiren ağırlığı 0, savunma yok, canlı sayım yok) v2 = v1.
+TEST(EngineBotV2, WithoutModelTermsEqualsV1) {
+  EngineV2Params p;
+  p.wait_weight = 0.0;
+  p.defense_threshold = 2.0;
+  p.live_ukeire = false;
+  int checked = 0;
+  play_v2_games("enginev1", 30, [&](const Observation& obs, const Action&) {
+    const Decision d1 = decide_v1(obs, Tracker::from_observation(obs), p.base);
+    const Decision d2 = decide_v2(obs, p);
+    ASSERT_EQ(d1.action, d2.action);
+    ASSERT_EQ(d1.explanation_key, d2.explanation_key);
+    ++checked;
+  });
+  EXPECT_GT(checked, 500);
+}
+
+// Savunma: sağdakini bitirme olasılığı eşiği aşan taş, eşiğin altında aday varken atılmaz.
+TEST(EngineBotV2, DefenseNeverDiscardsLikelyFinishingTile) {
+  const EngineV2Params p;
+  int discards = 0;
+  play_v2_games("enginev2", 30, [&](const Observation& obs, const Action& a) {
+    if (a.type != ActionType::Discard) return;
+    const OpponentFeatureBuilder fb(obs);
+    const OpponentPrediction right = predict_opponent(fb, right_of(obs.seat));
+    if (right.wait[a.tile] <= p.defense_threshold) return;
+    for (const auto& b : obs.legal_actions)
+      if (b.type == ActionType::Discard && b.tile != obs.okey)
+        ASSERT_GT(right.wait[b.tile], p.defense_threshold) << "güvenli aday varken tehlikeli taş atıldı";
+    ++discards;
+  });
+  SUCCEED() << discards << " zorunlu tehlikeli atış";
+}
+
+TEST(EngineBotV2, SpecParsing) {
+  EXPECT_EQ(make_bot("enginev2")->name(), "enginev2");
+  EXPECT_TRUE(make_bot("enginev2:1:30:0.5:0")->needs_events());
+  EXPECT_THROW(make_bot("enginev2:1:2"), std::invalid_argument);
+  EXPECT_THROW(make_bot("enginev2:1:2:3:4:5:6"), std::invalid_argument);
 }

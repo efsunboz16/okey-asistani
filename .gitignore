@@ -12,6 +12,9 @@ __pycache__/
 # Algı verisi (git dışı, bkz. Faz 8)
 vision/data/
 
+# Rakip modeli eğitim verisi ve eğitim çıktıları (git dışı, bkz. Faz 4)
+data/
+
 # Düzenleyiciler / işletim sistemi
 .vscode/
 .idea/

@@ -42,7 +42,8 @@ struct Decision {
   // Gerekçe anahtarları:
   //   gosterge_goster, bitir_normal, bitir_okey_atarak, bitir_cift, bitir_okey_atarak_cift,
   //   al_okey, al_bitiriyor, al_eksik_azaliyor, al_ilerleten_artiyor, al_zorunlu, cek_desteden,
-  //   at_en_az_eksik, at_ilerleten_en_cok, at_tehlikeden_kacin, at_zorunlu
+  //   at_en_az_eksik, at_ilerleten_en_cok, at_tehlikeden_kacin, at_zorunlu,
+  //   at_savunma (yalnız v2: sağdaki bitirmeye yakınken ona yarayacak taştan kaçınıldı)
   std::string explanation_key;
   int deficiency = -1;  // karardan sonraki elin eksik sayısı (bilinmiyorsa -1)
   int ukeire = -1;      // karardan sonraki ilerleten görünmeyen taş sayısı (bilinmiyorsa -1)
@@ -61,6 +62,27 @@ std::vector<DiscardEval> evaluate_discards(const TileCounts& hand15, Tile okey, 
 
 Decision decide_v1(const Observation& obs, const Tracker& tracker, const EngineParams& params = {});
 
+// --- Engine v2 (Faz 4C): rakip modeli (sinir ağı) ile ---
+// Atığımı yalnız sağdaki alabilir. Tehlike, v1'in basit teriminin yanında sinir ağının
+// "bitiren taş" çıktısıdır: P(sağdakinin 14'lük eli x ile biter).
+//  - tehlike(x) = base.w_danger·basit_tehlike(x) + wait_weight·P_bitiren(x)
+//  - Savunma: P_bitiren(x) > defense_threshold ise x atılmaz (ceza eksik ağırlığını da aşar);
+//    yalnız tüm adaylar böyleyse en az tehlikelisi atılır.
+//  - live_ukeire: ilerleten taşlar "canlı" kopyalarla sayılır: görünmeyen − rakip ellerinde
+//    beklenen (olasılık), 1/4 taş çözünürlükle.
+// Ayrıntılar ve ölçümler: docs/kararlar/0005-faz4-rakip-modeli.md.
+struct EngineV2Params {
+  EngineParams base{100.0, 1.0, 1.0, 6};
+  double wait_weight = 30.0;
+  double defense_threshold = 0.5;
+  bool live_ukeire = false;
+};
+
+// Savunma cezası: eksik ağırlığının (100) çok üstünde, bir aday dışlanır.
+inline constexpr double kDefensePenalty = 1000.0;
+
+Decision decide_v2(const Observation& obs, const EngineV2Params& params = {});
+
 // Arena botu: "enginev1" ya da "enginev1:w1:w2:w3:take_margin".
 class EngineBotV1 : public Bot {
  public:
@@ -71,6 +93,18 @@ class EngineBotV1 : public Bot {
 
  private:
   EngineParams params_;
+};
+
+// Arena botu: "enginev2" ya da "enginev2:w_danger:wait_weight:defense_threshold:live".
+class EngineBotV2 : public Bot {
+ public:
+  explicit EngineBotV2(EngineV2Params params = {}) : params_(params) {}
+  std::string name() const override { return "enginev2"; }
+  bool needs_events() const override { return true; }
+  Action act(const Observation& obs, Rng& rng) override;
+
+ private:
+  EngineV2Params params_;
 };
 
 }  // namespace okey

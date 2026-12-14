@@ -1,0 +1,158 @@
+{
+  "config": {
+    "lineup": [
+      "enginev2",
+      "enginev1",
+      "enginev1",
+      "enginev1"
+    ],
+    "deals": 5000,
+    "duplicate": true,
+    "seed": 0,
+    "workers": 20,
+    "check_invariants": false,
+    "rules": null,
+    "max_turns": 1000,
+    "chunk_size": 250
+  },
+  "games": 20000,
+  "berabere": 84,
+  "aborted": 0,
+  "win_types": {
+    "Normal": 19777,
+    "Cift": 139
+  },
+  "avg_turns": 29.53545,
+  "elapsed_s": 100.24776469999779,
+  "games_per_minute": 11970.341718751824,
+  "players": [
+    {
+      "label": "enginev2",
+      "spec": "enginev2",
+      "seat_counts": [
+        5000,
+        5000,
+        5000,
+        5000
+      ],
+      "games": 20000,
+      "wins": 4948,
+      "win_rate": 0.2474,
+      "win_rate_ci": [
+        0.24277649483131616,
+        0.2520235051686838
+      ],
+      "avg_score": -1.91855,
+      "avg_score_ci": [
+        -1.9328988103635782,
+        -1.9042011896364217
+      ],
+      "avg_finish_turn": 29.269805982215036
+    },
+    {
+      "label": "enginev1#1",
+      "spec": "enginev1",
+      "seat_counts": [
+        5000,
+        5000,
+        5000,
+        5000
+      ],
+      "games": 20000,
+      "wins": 4856,
+      "win_rate": 0.2428,
+      "win_rate_ci": [
+        0.23814296671927632,
+        0.24745703328072366
+      ],
+      "avg_score": -1.92625,
+      "avg_score_ci": [
+        -1.9405053217925978,
+        -1.9119946782074022
+      ],
+      "avg_finish_turn": 29.284184514003297
+    },
+    {
+      "label": "enginev1#2",
+      "spec": "enginev1",
+      "seat_counts": [
+        5000,
+        5000,
+        5000,
+        5000
+      ],
+      "games": 20000,
+      "wins": 5008,
+      "win_rate": 0.2504,
+      "win_rate_ci": [
+        0.24566510051355922,
+        0.2551348994864408
+      ],
+      "avg_score": -1.91235,
+      "avg_score_ci": [
+        -1.926716247336669,
+        -1.897983752663331
+      ],
+      "avg_finish_turn": 29.56549520766773
+    },
+    {
+      "label": "enginev1#3",
+      "spec": "enginev1",
+      "seat_counts": [
+        5000,
+        5000,
+        5000,
+        5000
+      ],
+      "games": 20000,
+      "wins": 5104,
+      "win_rate": 0.2552,
+      "win_rate_ci": [
+        0.25056365511147305,
+        0.2598363448885269
+      ],
+      "avg_score": -1.90245,
+      "avg_score_ci": [
+        -1.9164475600715618,
+        -1.8884524399284381
+      ],
+      "avg_finish_turn": 29.523706896551722
+    }
+  ],
+  "by_spec": [
+    {
+      "spec": "enginev2",
+      "players": 1,
+      "games": 20000,
+      "wins": 4948,
+      "win_rate": 0.2474,
+      "win_rate_ci": [
+        0.24277649483131616,
+        0.2520235051686838
+      ],
+      "avg_score": -1.91855,
+      "avg_score_ci": [
+        -1.9328988103635782,
+        -1.9042011896364217
+      ],
+      "avg_finish_turn": 29.269805982215036
+    },
+    {
+      "spec": "enginev1",
+      "players": 3,
+      "games": 60000,
+      "wins": 14968,
+      "win_rate": 0.24946666666666667,
+      "win_rate_ci": [
+        0.247906797434374,
+        0.2510265358989593
+      ],
+      "avg_score": -1.9136833333333334,
+      "avg_score_ci": [
+        -1.924705377339004,
+        -1.9026612893276624
+      ],
+      "avg_finish_turn": 29.459981293425976
+    }
+  ]
+}

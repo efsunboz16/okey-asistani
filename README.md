@@ -12,6 +12,7 @@ Kurallar: [docs/kurallar.md](docs/kurallar.md) · Kararlar: [docs/kararlar/](doc
 | `rules/` | Kural profilleri (`klasik.yaml`) |
 | `sim/` | Python simülatör, botlar, arena |
 | `app/` | React Native (Expo) uygulaması |
+| `sim/ml/` | Rakip modeli sinir ağı eğitimi (PyTorch, isteğe bağlı `ml` grubu) |
 | `vision/`, `opponent_net/`, `positions/` | Sonraki fazlar |
 
 ## Geliştirme
@@ -40,7 +41,8 @@ uv run python -m sim.arena --lineup random,random,random,random --deals 100000 -
 ```
 
 Bot tanımları: `random`, `greedy`, `greedy:<eşik>`, `humanlike`, `humanlike:<sıcaklık>:<hata>`,
-`enginev1`, `enginev1:<w1>:<w2>:<w3>:<alma_payı>`.
+`enginev1`, `enginev1:<w1>:<w2>:<w3>:<alma_payı>`,
+`enginev2`, `enginev2:<w_tehlike>:<bitiren_ağırlığı>:<savunma_eşiği>:<canlı_0/1>`.
 
 El çözücü (eksik sayısı, hedef gruplar, ilerleten taşlar, ıstaka dizilimi):
 
@@ -61,12 +63,33 @@ tracker.unseen(obs.hand)  # tip başına görünmeyen kopya sayısı
 d = oe.decide_v1(obs)  # {"action", "explanation_key", "deficiency", "ukeire", "discards"}
 ```
 
+Rakip modeli (Faz 4): parçacık filtresi ve sinir ağı; Engine v2 sinir ağını kullanır:
+
+```python
+p = oe.predict_opponent(obs, opp)  # {"hold", "deficiency", "wait", "close"}
+model = oe.OpponentModel.from_observation(obs, 512)  # parçacık filtresi
+model.hold_probabilities()[opp], model.deficiency_at_most(opp, 1)
+d = oe.decide_v2(obs)  # Engine v2: sağdakini bitirecek taştan kaçınır, gerekirse savunur
+```
+
+Sinir ağının verisi ve eğitimi (ağırlıklar `engine/src/opponent_net_weights.cpp` içine gömülür):
+
+```sh
+uv sync --group ml   # PyTorch (CUDA 12.8 tekerleği, Windows/Linux); düz `uv sync` torch'u kaldırır
+uv run python -m sim.datagen --games 200000 --seed 1 --out data/opponent/train
+uv run python -m sim.datagen --games 20000 --seed 2 --out data/opponent/val
+uv run python -m sim.datagen --games 20000 --seed 3 --out data/opponent/test
+uv run --group ml python -m sim.ml.train_opponent --data data/opponent --epochs 20
+```
+
 Motor mikro kıyaslaması (C++ derlemesinden sonra):
 
 ```sh
 build/engine/Release/okey_bench 5000          # Linux/macOS: build/engine/okey_bench
 build/engine/Release/okey_bench 0 solver      # yalnızca el çözücü gecikmeleri
 build/engine/Release/okey_bench 500 decision  # Engine v1 karar gecikmesi (500 oyun)
+build/engine/Release/okey_bench 200 opponent opp=greedy   # rakip modeli log-loss ve güncelleme süresi
+build/engine/Release/okey_bench 8000 oracle 1             # tam bilgili kahin üst sınırı (ADR 0005)
 ```
 
 El çözücünün uzun doğrulaması (bağımsız referansla ~100.000 el):

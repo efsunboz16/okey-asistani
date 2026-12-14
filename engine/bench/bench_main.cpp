@@ -1,9 +1,12 @@
 // Basit mikro kıyaslama: okey_bench [oyun_sayısı]
+//   okey_bench N opponent [anahtar=değer ...]  rakip modeli log-loss ve güncelleme süresi
+//   okey_bench N oracle MOD [rakip_botu]        kahin üst sınırları (bench_oracle)
 // Dış bağımlılık yok; std::chrono ile ölçer.
 
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cmath>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -12,6 +15,8 @@
 #include "okey/decision.hpp"
 #include "okey/game.hpp"
 #include "okey/hand_solver.hpp"
+#include "okey/opponent_model.hpp"
+#include "okey/opponent_net.hpp"
 #include "okey/win.hpp"
 
 using namespace okey;
@@ -190,6 +195,166 @@ void bench_play(const RulesProfile& rules, const char* spec, int n_games) {
               s * 1e6 / turns);
 }
 
+
+// Rakip modeli: gerçek oyunlarda (gözlemci koltuk 0) olay başına güncelleme süresi ve
+// gözlemcinin her çekme anında rakip ellerine göre ikili çapraz entropi (düzgün tabanla).
+// Ayarlar: anahtar=değer (particles, temp, noise, mistake, power, mix, behavior, opp, obs).
+void bench_opponent(const RulesProfile& rules, int n_games, int argc, char** argv) {
+  OpponentModelParams params;
+  std::string opp_spec = "greedy", obs_spec = "greedy";
+  for (int i = 3; i < argc; ++i) {
+    const std::string arg = argv[i];
+    const auto eq = arg.find('=');
+    const std::string k = arg.substr(0, eq), v = eq == std::string::npos ? "" : arg.substr(eq + 1);
+    if (k == "particles") params.particles = std::atoi(v.c_str());
+    else if (k == "temp") params.discard_temperature = std::atof(v.c_str());
+    else if (k == "noise") params.discard_noise = std::atof(v.c_str());
+    else if (k == "mistake") params.take_mistake = std::atof(v.c_str());
+    else if (k == "power") params.likelihood_power = std::atof(v.c_str());
+    else if (k == "mix") params.uniform_mix = std::atof(v.c_str());
+    else if (k == "finish") params.missed_finish = std::atof(v.c_str());
+    else if (k == "behavior") params.use_behavior = v != "0";
+    else if (k == "opp") opp_spec = v;
+    else if (k == "obs") obs_spec = v;
+    else {
+      std::fprintf(stderr, "bilinmeyen ayar: %s\n", arg.c_str());
+      std::exit(2);
+    }
+  }
+  auto observer = make_bot(obs_spec);
+  std::array<std::unique_ptr<Bot>, kNumSeats> opps;
+  for (auto& b : opps) b = make_bot(opp_spec);
+  auto bce = [](double p, bool y) {
+    p = std::min(std::max(p, 1e-6), 1.0 - 1e-6);
+    return y ? -std::log(p) : -std::log(1.0 - p);
+  };
+  double loss_m = 0.0, loss_u = 0.0, loss_n = 0.0;
+  std::vector<double> net_us;
+  long n = 0;
+  std::vector<double> apply_us;
+  std::array<std::vector<double>, 8> by_type;
+  long resamples = 0, repairs = 0;
+  for (int i = 0; i < n_games; ++i) {
+    Game g(rules, static_cast<std::uint64_t>(i) + 200000, i % 4);
+    params.seed = static_cast<std::uint64_t>(i) + 1;
+    OpponentModel m(rules, 0, g.starting_seat(), g.initial_hands()[0], params);
+    std::size_t seen = 0;
+    Rng rng(static_cast<std::uint64_t>(i));
+    while (!g.finished()) {
+      const int s = g.turn_seat();
+      if (s == 0) {
+        const Observation obs = g.observe(0, true);
+        for (; seen < obs.events.size(); ++seen) {
+          auto t0 = Clock::now();
+          m.apply(obs.events[seen]);
+          apply_us.push_back(seconds_since(t0) * 1e6);
+          by_type[static_cast<int>(obs.events[seen].type)].push_back(apply_us.back());
+        }
+        if (obs.phase == Phase::Draw) {
+          const SeatTileProbs p = m.hold_probabilities();
+          const SeatTileProbs u = uniform_hold_probabilities(m.tracker(), g.hand(0), m.hand_sizes());
+          auto t1 = Clock::now();
+          const OpponentFeatureBuilder fb(obs);
+          std::array<OpponentPrediction, kNumSeats> nn{};
+          for (int o = 1; o < kNumSeats; ++o) nn[o] = predict_opponent(fb, o);
+          net_us.push_back(seconds_since(t1) * 1e6);
+          for (int o = 1; o < kNumSeats; ++o)
+            for (int t = 0; t < kNumTileTypes; ++t) {
+              if (u[o][t] <= 0.0 || u[o][t] >= 1.0) continue;
+              const bool y = g.hand(o)[t] > 0;
+              loss_m += bce(p[o][t], y);
+              loss_u += bce(u[o][t], y);
+              loss_n += bce(nn[o].hold[t], y);
+              ++n;
+            }
+        }
+        g.apply(s, observer->act(obs, rng));
+      } else {
+        g.apply(s, opps[s]->act(g.observe(s), rng));
+      }
+    }
+    resamples += m.resample_count();
+    repairs += m.repair_count();
+  }
+  std::printf("rakip modeli (%s rakipler, %d parçacık): log-loss model %.4f, düzgün %.4f, oran %.3f (n=%ld)\n",
+              opp_spec.c_str(), params.particles, loss_m / n, loss_u / n, loss_m / loss_u, n);
+  std::printf("  sinir ağı: log-loss %.4f, oran %.3f\n", loss_n / n, loss_n / loss_u);
+  std::printf("  oyun başına yeniden örnekleme %.1f, onarım %.0f\n", double(resamples) / n_games,
+              double(repairs) / n_games);
+  report_latency("rakip modeli güncelleme (olay başına)", apply_us);
+  report_latency("sinir ağı (3 rakip, özellikler dahil)", net_us);
+  const char* names[] = {"dağıtım", "desteden çekme", "soldan alma", "atış", "gösterge", "bitiş", "deste bitti", "iptal"};
+  for (int k = 0; k < 8; ++k)
+    if (by_type[k].size() > 1) report_latency((std::string("  ") + names[k]).c_str(), by_type[k]);
+}
+
+// Kahin (tam bilgi) üst sınırları: koltuk 0 v1 gibi oynar ama rakiplerin gerçek ellerini görür.
+// Rakip modelinin karara katkısının en fazla ne olabileceğini ölçer (ADR 0005).
+//   0: düz v1 (karşılaştırma)
+//   1: sağdakini bitirecek taşı atma (en iyi adayla aynı eksikli adaylar arasında)
+//   2: sağdakini bitirecek taşı hiç atma (eksik artsa da)
+//   3: sağdakinin eksiğini azaltacak taşı atma (aynı eksikli adaylar arasında)
+//   4: ilerleten taşları gerçek deste içeriğiyle say (kusursuz "canlı" sayım)
+void bench_oracle(const RulesProfile& rules, int n_games, int mode, const char* opp) {
+  auto b1 = make_bot(opp), b2 = make_bot(opp), b3 = make_bot(opp);
+  auto v1 = make_bot("enginev1");
+  std::array<Bot*, 4> bots = {v1.get(), b1.get(), b2.get(), b3.get()};
+  int wins = 0, fed = 0, changed = 0;
+  for (int i = 0; i < n_games; ++i) {
+    Game g(rules, 777000 + i, i % 4);
+    std::array<Rng, 4> rngs{Rng(i * 4 + 0), Rng(i * 4 + 1), Rng(i * 4 + 2), Rng(i * 4 + 3)};
+    int last_discarder = -1;
+    while (!g.finished()) {
+      const int s = g.turn_seat();
+      const Observation obs = g.observe(s, bots[s]->needs_events());
+      Action a = bots[s]->act(obs, rngs[s]);
+      if (s == 0 && mode > 0 && a.type == ActionType::Discard) {
+        const Tracker tr = Tracker::from_observation(obs);
+        const Action before = a;
+        if (mode == 4) {
+          TileCounts pile = tr.unseen(obs.hand);
+          for (int q = 1; q < kNumSeats; ++q)
+            for (int u = 0; u < kNumTileTypes; ++u) pile[u] = static_cast<std::uint8_t>(std::max(0, pile[u] - g.hand(q)[u]));
+          std::vector<Tile> cands;
+          for (const auto& la : obs.legal_actions)
+            if (la.type == ActionType::Discard) cands.push_back(static_cast<Tile>(la.tile));
+          a = Action::discard(evaluate_discards(obs.hand, obs.okey, rules, pile, tr, EngineParams{}, cands).front().tile);
+        } else {
+          const TileCounts& rh = g.hand(right_of(0));
+          const int rd = deficiency(rh, obs.okey, rules);
+          auto bad = [&](Tile t) {
+            TileCounts h = rh;
+            ++h[t];
+            return has_deficiency_below(h, obs.okey, rules, mode == 3 ? rd : 1);
+          };
+          if (bad(static_cast<Tile>(a.tile))) {
+            const Decision d = decide_v1(obs, tr, EngineParams{});
+            for (const auto& e : d.discards) {
+              if (mode != 2 && e.deficiency != d.discards.front().deficiency) continue;
+              if (e.tile != obs.okey && !bad(e.tile)) {
+                a = Action::discard(e.tile);
+                break;
+              }
+            }
+          }
+        }
+        changed += !(a == before);
+      }
+      if (a.type == ActionType::Discard) last_discarder = s;
+      if (a.type == ActionType::TakeDiscard && s == right_of(0) && last_discarder == 0) {
+        TileCounts h = g.hand(s);
+        ++h[a.tile];
+        fed += has_deficiency_below(h, obs.okey, rules, 1);
+      }
+      g.apply(s, a);
+    }
+    wins += g.result().outcome == Outcome::Win && g.result().winner == 0;
+  }
+  std::printf("kahin mod %d, rakipler %s, %d oyun: kazanma %.4f, sağdakini bitiren atık %.4f/oyun, "
+              "değişen atış %.2f/oyun\n",
+              mode, opp, n_games, double(wins) / n_games, double(fed) / n_games, double(changed) / n_games);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -197,6 +362,14 @@ int main(int argc, char** argv) {
   RulesProfile rules = klasik_profile();
   if (argc > 2 && std::string(argv[2]) == "solver") {
     bench_solver(rules);
+    return 0;
+  }
+  if (argc > 2 && std::string(argv[2]) == "opponent") {
+    bench_opponent(rules, n_games > 0 ? n_games : 200, argc, argv);
+    return 0;
+  }
+  if (argc > 3 && std::string(argv[2]) == "oracle") {
+    bench_oracle(rules, n_games, std::atoi(argv[3]), argc > 4 ? argv[4] : "enginev1");
     return 0;
   }
   if (argc > 2 && std::string(argv[2]) == "decision") {

@@ -55,6 +55,9 @@ struct HandSolution {
 // hand: 14 ya da 15 taş. Aksi halde std::invalid_argument.
 HandSolution solve_hand(const TileCounts& hand, Tile okey, const RulesProfile& rules);
 int deficiency(const TileCounts& hand, Tile okey, const RulesProfile& rules);
+// deficiency(hand) < d mi? Bilinen eşikle arama; tam çözümden çok daha hızlıdır.
+// Örneğin 15'lik elde has_deficiency_below(el, 1) <=> bitiren atış var.
+bool has_deficiency_below(const TileCounts& hand, Tile okey, const RulesProfile& rules, int d);
 
 // 14'lük el için ilerleten taşlar: eldeki kopya sayısı 2'den az olan ve gelirse
 // (en iyi atışla) eksik sayısını düşüren fiziksel taş tipleri, artan sırada.
