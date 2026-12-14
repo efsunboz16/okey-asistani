@@ -57,7 +57,8 @@ class HumanLikeBot : public GreedyBot {
 // "random", "greedy", "greedy:<eşik>", "humanlike", "humanlike:<sıcaklık>:<hata>",
 // "enginev1", "enginev1:<w1>:<w2>:<w3>:<alma_payı>",
 // "enginev2", "enginev2:<w3>:<bitiren_ağırlığı>:<savunma_eşiği>:<canlı_ilerleten 0/1>",
-// "enginev3", "enginev3:<K>:<dünya>:<z>:<rakip_modeli 0/1>", "fast" (arama rollout politikası)
+// "enginev3", "enginev3:<K>:<dünya>:<z>:<rakip_modeli 0/1>", "fast" (arama rollout politikası);
+// motorlar isimli parametrelerle de: "enginev2(w2=1.2,late=0.5)" (engine_spec.hpp)
 std::unique_ptr<Bot> make_bot(const std::string& spec);
 
 // Bir taşın eldeki diğer taşlarla bağ skoru (yüksek = gruba yakın).

@@ -25,6 +25,9 @@ struct EngineParams {
   double w_ukeire = 1.0;        // w2: ilerleten görünmeyen taş başına
   double w_danger = 1.0;        // w3: tehlike puanı başına
   int take_margin = 6;          // aynı eksikte almak için gereken ek ilerleten görünmeyen taş
+  // Açıklama alanları (value, alternatives) hesaplansın mı? Kararı değiştirmez; arena botları kapatır
+  // (çekmede ek ilerleten hesabı gerekir).
+  bool explain = true;
   // Varsayılanlar Faz 3 arena taramasından (docs/raporlar/faz3.md).
 };
 
@@ -35,6 +38,16 @@ struct DiscardEval {
   int ukeire = -1;     // ilerleten görünmeyen taş sayısı; skor kazanamayacağı için hesaplanmadıysa -1
   double danger = 0.0;
   double score = 0.0;  // ukeire hesaplanmadıysa üst sınır
+};
+
+// Açıklanabilirlik (Faz 6): seçilmeyen bir hamle ve değeri.
+struct Alternative {
+  Action action;
+  double value = 0.0;   // aynı birimde değer (Decision::value_kind)
+  double delta = 0.0;   // seçilen değer − bu değer; çekmede alma payı yüzünden negatif olabilir
+  double se = 0.0;      // yalnız "ev": eşli farkın standart hatası
+  int deficiency = -1;  // bu hamleden sonraki el (skor türünde)
+  int ukeire = -1;
 };
 
 struct Decision {
@@ -48,6 +61,13 @@ struct Decision {
   int deficiency = -1;  // karardan sonraki elin eksik sayısı (bilinmiyorsa -1)
   int ukeire = -1;      // karardan sonraki ilerleten görünmeyen taş sayısı (bilinmiyorsa -1)
   std::vector<DiscardEval> discards;  // atış kararında tüm adaylar (en iyi skordan kötüye)
+  // Değer türü:
+  //   "skor": sezgisel skor −w1·eksik + w2·ilerleten (− tehlike, yalnız atışta)
+  //   "ev":   aramanın beklenen puanı (v3)
+  //   "kural": kuralla verilen karar (bitiş, gösterge, okey/bitiren taşı alma, zorunlu hamle)
+  std::string value_kind = "kural";
+  double value = 0.0;                     // seçilen hamlenin değeri
+  std::vector<Alternative> alternatives;  // en iyi 2 alternatif (değeri büyükten küçüğe)
 };
 
 // Basit tehlike: sağdaki oyuncunun (benim atıklarımı alan) elinde olduğu bilinen
@@ -71,11 +91,17 @@ Decision decide_v1(const Observation& obs, const Tracker& tracker, const EngineP
 //  - live_ukeire: ilerleten taşlar "canlı" kopyalarla sayılır: görünmeyen − rakip ellerinde
 //    beklenen (olasılık), 1/4 taş çözünürlükle.
 // Ayrıntılar ve ölçümler: docs/kararlar/0005-faz4-rakip-modeli.md.
+// Varsayılanlar Faz 6 CMA-ES ayarından (3×EngineBotV1'e karşı tekrarlı dağıtım skoru; bkz.
+// docs/kararlar/0007-faz6-ayar.md). Faz 4 değerleri: w2=1, w3=1, take=6, wait=30, def=0.5.
 struct EngineV2Params {
-  EngineParams base{100.0, 1.0, 1.0, 6};
-  double wait_weight = 30.0;
-  double defense_threshold = 0.5;
+  EngineParams base{100.0, 1.42783, 0.0505991, 10};
+  double wait_weight = 0.0;
+  double defense_threshold = 0.673403;
   bool live_ukeire = false;
+  // Tehlike oyun sonuna doğru büyür: çarpan 1 + danger_late · ilerleme, ilerleme = 1 − deste /
+  // dağıtımdan sonraki deste (initial_pile_count; dağıtımdan sonra 0, deste bitince 1). 0: Faz 4
+  // davranışı.
+  double danger_late = 0.0;
 };
 
 // Savunma cezası: eksik ağırlığının (100) çok üstünde, bir aday dışlanır.
@@ -95,7 +121,8 @@ class EngineBotV1 : public Bot {
   EngineParams params_;
 };
 
-// Arena botu: "enginev2" ya da "enginev2:w_danger:wait_weight:defense_threshold:live".
+// Arena botu: "enginev2", "enginev2:w_danger:wait_weight:defense_threshold:live" ya da isimli
+// tanım "enginev2(w2=…,late=…)" (engine_spec.hpp).
 class EngineBotV2 : public Bot {
  public:
   explicit EngineBotV2(EngineV2Params params = {}) : params_(params) {}

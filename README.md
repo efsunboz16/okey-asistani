@@ -44,6 +44,11 @@ Bot tanımları: `random`, `greedy`, `greedy:<eşik>`, `humanlike`, `humanlike:<
 `enginev1`, `enginev1:<w1>:<w2>:<w3>:<alma_payı>`,
 `enginev2`, `enginev2:<w_tehlike>:<bitiren_ağırlığı>:<savunma_eşiği>:<canlı_0/1>`,
 `enginev3`, `enginev3:<K>:<dünya>:<z>:<rakip_modeli_0/1>`, `fast` (aramanın rollout politikası).
+Motorların tüm ağırlıkları isimli tanımla da verilebilir (Faz 6). Eksik anahtar varsayılanını alır.
+`enginev2`'nin varsayılanları Faz 6 ayarından gelir (bkz. `docs/raporlar/faz6.md`):
+`enginev2(w1=100,w2=1.42783,w3=0.0505991,take=10,wait=0,def=0.673403,live=0,late=0)`.
+Faz 4 değerleri: `enginev2(w2=1,w3=1,take=6,wait=30,def=0.5)`.
+V3 de aynı tabanı kullanır: `enginev3(<v2 anahtarları>,K=4,worlds=512,z=2,model=1)`.
 
 Arama botuyla arena uzun sürer; küçük parçalar yükü dengeler, `--progress` ilerlemeyi gösterir:
 
@@ -86,6 +91,29 @@ anlamlı farkla değiştirir:
 d = oe.decide_v3(obs)  # 512 dünya, K=4, z=2; tek iş parçacığı, bütçesiz (deterministik)
 d = oe.decide_v3(obs, worlds=512, time_budget_ms=300, threads=4)  # uygulama ayarı: anytime
 d["search"]  # aday değerleri: [{"action", "mean", "se", "n"}, ...], en iyisi önce
+```
+
+Her karar açıklama alanları taşır (Faz 6): değer türü, seçilen hamlenin değeri ve en iyi 2 alternatif.
+
+```python
+d = oe.decide(obs, "enginev2")  # ya da "enginev1(...)", "enginev3(worlds=128)"
+d["value_kind"]  # "skor" (sezgisel), "ev" (aramanın beklenen puanı) ya da "kural"
+d["value"], d["alternatives"]  # [{"action", "value", "delta", "se", "deficiency", "ukeire"}, ...]
+# Değerlendirme kipleri: "oracle" (kahin), "model", "uniform".
+oe.evaluate_actions(game, actions, "oracle", worlds=1000)
+oe.time_decisions("enginev2", "enginev1", games=50)  # karar süresi
+```
+
+Ayar, sürüm ligi ve regresyon pozisyonları (Faz 6):
+
+```sh
+uv run --group ml python -m sim.tune --generations 20 --deals 1000 --out data/tune/v2   # CMA-ES
+uv run python -m sim.league --deals 2000 --md docs/raporlar/surum-ligi.md                # sürüm ligi
+uv run python -m sim.positions uret --out positions     # pozisyon üret + makineyle doğrula
+uv run python -m sim.positions uret --ekle --seed 7 --quota mc_atis=30   # mevcutların sonuna ekle
+uv run python -m sim.positions ayir                     # motor değişince regresyon/bilinen hata
+uv run python -m sim.positions denetle                  # motoru pozisyonlarda dene
+uv run python -m sim.positions sayfa --out positions/inceleme.html   # elle inceleme sayfası
 ```
 
 Sinir ağının verisi ve eğitimi (ağırlıklar `engine/src/opponent_net_weights.cpp` içine gömülür):

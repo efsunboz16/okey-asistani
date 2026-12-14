@@ -435,7 +435,32 @@ Decision decide_v3(const Observation& obs, const EngineV3Params& params, std::ve
   const CandidateValue& best = res.front();
   const bool change = !(best.action == a0) && best.mean - mine->mean > params.z * mine->se;
   if (values) *values = res;
-  if (!change) return base;
+
+  // Açıklama: arama yapıldıysa değerler beklenen puandır (seçilen ve en iyi 2 alternatif).
+  auto explain_ev = [&](Decision& d) {
+    d.value_kind = "ev";
+    d.alternatives.clear();
+    for (const auto& cv : res)
+      if (cv.action == d.action) d.value = cv.mean;
+    for (const auto& cv : res) {
+      if (cv.action == d.action || d.alternatives.size() >= 2) continue;
+      Alternative a;
+      a.action = cv.action;
+      a.value = cv.mean;
+      a.delta = d.value - cv.mean;
+      a.se = cv.se;
+      for (const auto& e : base.discards)
+        if (cv.action.type == ActionType::Discard && e.tile == cv.action.tile) {
+          a.deficiency = e.deficiency;
+          a.ukeire = e.ukeire;
+        }
+      d.alternatives.push_back(a);
+    }
+  };
+  if (!change) {
+    explain_ev(base);
+    return base;
+  }
 
   Decision out = base;
   out.action = best.action;
@@ -457,9 +482,38 @@ Decision decide_v3(const Observation& obs, const EngineV3Params& params, std::ve
       out.deficiency = e.deficiency;
       out.ukeire = e.ukeire;
     }
+  explain_ev(out);
   return out;
 }
 
 Action EngineBotV3::act(const Observation& obs, Rng&) { return decide_v3(obs, params_).action; }
+
+std::vector<CandidateValue> evaluate_actions(const Game& game, const std::vector<Action>& candidates, EvalMode mode,
+                                             const MonteCarloParams& mc) {
+  if (game.finished()) throw std::invalid_argument("evaluate_actions: oyun bitmiş");
+  const int seat = game.turn_seat();
+  for (const auto& a : candidates)
+    if (!game.is_legal(seat, a)) throw std::invalid_argument("evaluate_actions: yasal olmayan aday");
+  const RulesProfile& rules = game.rules();
+  if (mode == EvalMode::Oracle) {
+    const World base = world_from_game(game);
+    Determinizer det = [&](int, Rng& rng) {
+      World w = base;
+      rng.shuffle(w.pile);
+      return w;
+    };
+    return monte_carlo(seat, candidates, det, rules, mc);
+  }
+  const Observation obs = game.observe(seat, true);
+  const OpponentFeatureBuilder fb(obs);
+  const Tracker& tracker = fb.tracker();
+  SeatTileProbs hold{};
+  if (mode == EvalMode::Model)
+    for (int s = 0; s < kNumSeats; ++s)
+      if (s != seat) hold[s] = predict_opponent(fb, s).hold;
+  const SeatTileProbs* hp = mode == EvalMode::Model ? &hold : nullptr;
+  Determinizer det = [&](int, Rng& rng) { return sample_world(obs, tracker, hp, rng); };
+  return monte_carlo(seat, candidates, det, rules, mc);
+}
 
 }  // namespace okey

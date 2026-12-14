@@ -1,0 +1,2934 @@
+[
+ {
+  "id": "gosterge-001",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600001,
+   "baslayan": 1
+  },
+  "hamleler": [
+   [
+    1,
+    [
+     "at",
+     52
+    ]
+   ],
+   [
+    2,
+    [
+     "cek",
+     -1
+    ]
+   ],
+   [
+    2,
+    [
+     "at",
+     46
+    ]
+   ],
+   [
+    3,
+    [
+     "cek",
+     -1
+    ]
+   ],
+   [
+    3,
+    [
+     "at",
+     20
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 0,
+   "evre": "cekme",
+   "el": [
+    0,
+    1,
+    3,
+    6,
+    8,
+    13,
+    15,
+    18,
+    26,
+    27,
+    33,
+    40,
+    45,
+    49
+   ],
+   "gosterge": 0,
+   "okey": 1,
+   "alinabilir": 20,
+   "deste": 46,
+   "tur": 3,
+   "atiklar": [
+    [],
+    [
+     52
+    ],
+    [
+     46
+    ],
+    [
+     20
+    ]
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-002",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600004,
+   "baslayan": 0
+  },
+  "hamleler": [],
+  "ozet": {
+   "koltuk": 0,
+   "evre": "atis",
+   "el": [
+    1,
+    5,
+    7,
+    10,
+    16,
+    26,
+    30,
+    32,
+    34,
+    35,
+    37,
+    39,
+    43,
+    46,
+    47
+   ],
+   "gosterge": 43,
+   "okey": 44,
+   "alinabilir": -1,
+   "deste": 48,
+   "tur": 0,
+   "atiklar": [
+    [],
+    [],
+    [],
+    []
+   ],
+   "el_sayilari": [
+    15,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-003",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600005,
+   "baslayan": 1
+  },
+  "hamleler": [],
+  "ozet": {
+   "koltuk": 1,
+   "evre": "atis",
+   "el": [
+    2,
+    5,
+    5,
+    6,
+    8,
+    9,
+    11,
+    22,
+    31,
+    37,
+    42,
+    44,
+    46,
+    48,
+    51
+   ],
+   "gosterge": 44,
+   "okey": 45,
+   "alinabilir": -1,
+   "deste": 48,
+   "tur": 0,
+   "atiklar": [
+    [],
+    [],
+    [],
+    []
+   ],
+   "el_sayilari": [
+    14,
+    15,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-004",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600007,
+   "baslayan": 3
+  },
+  "hamleler": [
+   [
+    3,
+    [
+     "at",
+     29
+    ]
+   ],
+   [
+    0,
+    [
+     "cek",
+     -1
+    ]
+   ],
+   [
+    0,
+    [
+     "at",
+     12
+    ]
+   ],
+   [
+    1,
+    [
+     "al",
+     12
+    ]
+   ],
+   [
+    1,
+    [
+     "at",
+     52
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 2,
+   "evre": "cekme",
+   "el": [
+    4,
+    9,
+    10,
+    13,
+    14,
+    16,
+    25,
+    25,
+    26,
+    28,
+    31,
+    33,
+    40,
+    43
+   ],
+   "gosterge": 43,
+   "okey": 44,
+   "alinabilir": 52,
+   "deste": 47,
+   "tur": 3,
+   "atiklar": [
+    [],
+    [
+     52
+    ],
+    [],
+    [
+     29
+    ]
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-005",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600012,
+   "baslayan": 0
+  },
+  "hamleler": [
+   [
+    0,
+    [
+     "at",
+     47
+    ]
+   ],
+   [
+    1,
+    [
+     "al",
+     47
+    ]
+   ],
+   [
+    1,
+    [
+     "at",
+     19
+    ]
+   ],
+   [
+    2,
+    [
+     "cek",
+     -1
+    ]
+   ],
+   [
+    2,
+    [
+     "at",
+     51
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 3,
+   "evre": "cekme",
+   "el": [
+    5,
+    6,
+    16,
+    21,
+    26,
+    28,
+    28,
+    37,
+    40,
+    41,
+    42,
+    44,
+    46,
+    51
+   ],
+   "gosterge": 21,
+   "okey": 22,
+   "alinabilir": 51,
+   "deste": 47,
+   "tur": 3,
+   "atiklar": [
+    [],
+    [
+     19
+    ],
+    [
+     51
+    ],
+    []
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-006",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600017,
+   "baslayan": 1
+  },
+  "hamleler": [
+   [
+    1,
+    [
+     "at",
+     37
+    ]
+   ],
+   [
+    2,
+    [
+     "cek",
+     -1
+    ]
+   ],
+   [
+    2,
+    [
+     "at",
+     49
+    ]
+   ],
+   [
+    3,
+    [
+     "al",
+     49
+    ]
+   ],
+   [
+    3,
+    [
+     "at",
+     18
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 0,
+   "evre": "cekme",
+   "el": [
+    0,
+    5,
+    7,
+    13,
+    14,
+    14,
+    17,
+    23,
+    29,
+    35,
+    42,
+    46,
+    47,
+    49
+   ],
+   "gosterge": 35,
+   "okey": 36,
+   "alinabilir": 18,
+   "deste": 47,
+   "tur": 3,
+   "atiklar": [
+    [],
+    [
+     37
+    ],
+    [],
+    [
+     18
+    ]
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-007",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600018,
+   "baslayan": 2
+  },
+  "hamleler": [
+   [
+    2,
+    [
+     "at",
+     27
+    ]
+   ],
+   [
+    3,
+    [
+     "cek",
+     -1
+    ]
+   ],
+   [
+    3,
+    [
+     "at",
+     45
+    ]
+   ],
+   [
+    0,
+    [
+     "cek",
+     -1
+    ]
+   ],
+   [
+    0,
+    [
+     "at",
+     52
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 1,
+   "evre": "cekme",
+   "el": [
+    0,
+    4,
+    5,
+    6,
+    10,
+    17,
+    20,
+    25,
+    31,
+    37,
+    39,
+    40,
+    46,
+    50
+   ],
+   "gosterge": 39,
+   "okey": 40,
+   "alinabilir": 52,
+   "deste": 46,
+   "tur": 3,
+   "atiklar": [
+    [
+     52
+    ],
+    [],
+    [
+     27
+    ],
+    [
+     45
+    ]
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-008",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600026,
+   "baslayan": 2
+  },
+  "hamleler": [
+   [
+    2,
+    [
+     "at",
+     21
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 3,
+   "evre": "cekme",
+   "el": [
+    0,
+    5,
+    8,
+    10,
+    12,
+    16,
+    18,
+    19,
+    21,
+    32,
+    33,
+    33,
+    45,
+    49
+   ],
+   "gosterge": 45,
+   "okey": 46,
+   "alinabilir": 21,
+   "deste": 48,
+   "tur": 1,
+   "atiklar": [
+    [],
+    [],
+    [
+     21
+    ],
+    []
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-009",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600028,
+   "baslayan": 0
+  },
+  "hamleler": [
+   [
+    0,
+    [
+     "at",
+     10
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 1,
+   "evre": "cekme",
+   "el": [
+    2,
+    10,
+    22,
+    25,
+    29,
+    31,
+    39,
+    42,
+    42,
+    43,
+    47,
+    48,
+    50,
+    51
+   ],
+   "gosterge": 22,
+   "okey": 23,
+   "alinabilir": 10,
+   "deste": 48,
+   "tur": 1,
+   "atiklar": [
+    [
+     10
+    ],
+    [],
+    [],
+    []
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-010",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600039,
+   "baslayan": 3
+  },
+  "hamleler": [
+   [
+    3,
+    [
+     "at",
+     51
+    ]
+   ],
+   [
+    0,
+    [
+     "cek",
+     -1
+    ]
+   ],
+   [
+    0,
+    [
+     "at",
+     26
+    ]
+   ],
+   [
+    1,
+    [
+     "al",
+     26
+    ]
+   ],
+   [
+    1,
+    [
+     "at",
+     35
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 2,
+   "evre": "cekme",
+   "el": [
+    1,
+    1,
+    2,
+    6,
+    11,
+    21,
+    23,
+    31,
+    31,
+    32,
+    33,
+    38,
+    43,
+    47
+   ],
+   "gosterge": 21,
+   "okey": 22,
+   "alinabilir": 35,
+   "deste": 47,
+   "tur": 3,
+   "atiklar": [
+    [],
+    [
+     35
+    ],
+    [],
+    [
+     51
+    ]
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-011",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600045,
+   "baslayan": 1
+  },
+  "hamleler": [
+   [
+    1,
+    [
+     "at",
+     27
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 2,
+   "evre": "cekme",
+   "el": [
+    3,
+    6,
+    9,
+    13,
+    15,
+    17,
+    31,
+    31,
+    32,
+    33,
+    39,
+    42,
+    43,
+    51
+   ],
+   "gosterge": 32,
+   "okey": 33,
+   "alinabilir": 27,
+   "deste": 48,
+   "tur": 1,
+   "atiklar": [
+    [],
+    [
+     27
+    ],
+    [],
+    []
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-012",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600046,
+   "baslayan": 2
+  },
+  "hamleler": [
+   [
+    2,
+    [
+     "at",
+     36
+    ]
+   ],
+   [
+    3,
+    [
+     "al",
+     36
+    ]
+   ],
+   [
+    3,
+    [
+     "at",
+     52
+    ]
+   ],
+   [
+    0,
+    [
+     "cek",
+     -1
+    ]
+   ],
+   [
+    0,
+    [
+     "at",
+     29
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 1,
+   "evre": "cekme",
+   "el": [
+    0,
+    6,
+    10,
+    12,
+    15,
+    28,
+    31,
+    35,
+    37,
+    40,
+    41,
+    42,
+    44,
+    52
+   ],
+   "gosterge": 42,
+   "okey": 43,
+   "alinabilir": 29,
+   "deste": 47,
+   "tur": 3,
+   "atiklar": [
+    [
+     29
+    ],
+    [],
+    [],
+    [
+     52
+    ]
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-013",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600047,
+   "baslayan": 3
+  },
+  "hamleler": [
+   [
+    3,
+    [
+     "at",
+     48
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 0,
+   "evre": "cekme",
+   "el": [
+    1,
+    7,
+    8,
+    14,
+    16,
+    24,
+    26,
+    28,
+    28,
+    32,
+    34,
+    35,
+    46,
+    49
+   ],
+   "gosterge": 46,
+   "okey": 47,
+   "alinabilir": 48,
+   "deste": 48,
+   "tur": 1,
+   "atiklar": [
+    [],
+    [],
+    [],
+    [
+     48
+    ]
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-014",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600050,
+   "baslayan": 2
+  },
+  "hamleler": [
+   [
+    2,
+    [
+     "at",
+     5
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 3,
+   "evre": "cekme",
+   "el": [
+    2,
+    3,
+    7,
+    9,
+    9,
+    11,
+    24,
+    25,
+    25,
+    27,
+    37,
+    42,
+    47,
+    52
+   ],
+   "gosterge": 2,
+   "okey": 3,
+   "alinabilir": 5,
+   "deste": 48,
+   "tur": 1,
+   "atiklar": [
+    [],
+    [],
+    [
+     5
+    ],
+    []
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-015",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600052,
+   "baslayan": 0
+  },
+  "hamleler": [],
+  "ozet": {
+   "koltuk": 0,
+   "evre": "atis",
+   "el": [
+    12,
+    14,
+    25,
+    26,
+    26,
+    31,
+    31,
+    32,
+    37,
+    38,
+    41,
+    43,
+    44,
+    48,
+    49
+   ],
+   "gosterge": 44,
+   "okey": 45,
+   "alinabilir": -1,
+   "deste": 48,
+   "tur": 0,
+   "atiklar": [
+    [],
+    [],
+    [],
+    []
+   ],
+   "el_sayilari": [
+    15,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-016",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600053,
+   "baslayan": 1
+  },
+  "hamleler": [
+   [
+    1,
+    [
+     "at",
+     17
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 2,
+   "evre": "cekme",
+   "el": [
+    7,
+    13,
+    16,
+    18,
+    20,
+    28,
+    29,
+    30,
+    30,
+    39,
+    41,
+    46,
+    47,
+    49
+   ],
+   "gosterge": 13,
+   "okey": 14,
+   "alinabilir": 17,
+   "deste": 48,
+   "tur": 1,
+   "atiklar": [
+    [],
+    [
+     17
+    ],
+    [],
+    []
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-017",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600054,
+   "baslayan": 2
+  },
+  "hamleler": [
+   [
+    2,
+    [
+     "at",
+     2
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 3,
+   "evre": "cekme",
+   "el": [
+    2,
+    5,
+    5,
+    8,
+    12,
+    16,
+    19,
+    22,
+    23,
+    29,
+    35,
+    40,
+    43,
+    51
+   ],
+   "gosterge": 12,
+   "okey": 0,
+   "alinabilir": 2,
+   "deste": 48,
+   "tur": 1,
+   "atiklar": [
+    [],
+    [],
+    [
+     2
+    ],
+    []
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-018",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600057,
+   "baslayan": 1
+  },
+  "hamleler": [
+   [
+    1,
+    [
+     "at",
+     41
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 2,
+   "evre": "cekme",
+   "el": [
+    2,
+    3,
+    10,
+    11,
+    21,
+    22,
+    23,
+    26,
+    35,
+    36,
+    37,
+    46,
+    47,
+    50
+   ],
+   "gosterge": 37,
+   "okey": 38,
+   "alinabilir": 41,
+   "deste": 48,
+   "tur": 1,
+   "atiklar": [
+    [],
+    [
+     41
+    ],
+    [],
+    []
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-019",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600059,
+   "baslayan": 3
+  },
+  "hamleler": [
+   [
+    3,
+    [
+     "at",
+     40
+    ]
+   ],
+   [
+    0,
+    [
+     "al",
+     40
+    ]
+   ],
+   [
+    0,
+    [
+     "at",
+     46
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 1,
+   "evre": "cekme",
+   "el": [
+    1,
+    2,
+    5,
+    12,
+    14,
+    15,
+    16,
+    19,
+    32,
+    32,
+    33,
+    35,
+    36,
+    52
+   ],
+   "gosterge": 33,
+   "okey": 34,
+   "alinabilir": 46,
+   "deste": 48,
+   "tur": 2,
+   "atiklar": [
+    [
+     46
+    ],
+    [],
+    [],
+    []
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-020",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600060,
+   "baslayan": 0
+  },
+  "hamleler": [
+   [
+    0,
+    [
+     "at",
+     52
+    ]
+   ],
+   [
+    1,
+    [
+     "cek",
+     -1
+    ]
+   ],
+   [
+    1,
+    [
+     "at",
+     22
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 2,
+   "evre": "cekme",
+   "el": [
+    3,
+    4,
+    5,
+    9,
+    12,
+    26,
+    27,
+    33,
+    36,
+    42,
+    45,
+    47,
+    48,
+    51
+   ],
+   "gosterge": 47,
+   "okey": 48,
+   "alinabilir": 22,
+   "deste": 47,
+   "tur": 2,
+   "atiklar": [
+    [
+     52
+    ],
+    [
+     22
+    ],
+    [],
+    []
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-021",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600061,
+   "baslayan": 1
+  },
+  "hamleler": [
+   [
+    1,
+    [
+     "at",
+     24
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 2,
+   "evre": "cekme",
+   "el": [
+    2,
+    3,
+    5,
+    10,
+    17,
+    23,
+    34,
+    35,
+    39,
+    43,
+    44,
+    46,
+    47,
+    50
+   ],
+   "gosterge": 17,
+   "okey": 18,
+   "alinabilir": 24,
+   "deste": 48,
+   "tur": 1,
+   "atiklar": [
+    [],
+    [
+     24
+    ],
+    [],
+    []
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-022",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600063,
+   "baslayan": 3
+  },
+  "hamleler": [
+   [
+    3,
+    [
+     "at",
+     28
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 0,
+   "evre": "cekme",
+   "el": [
+    3,
+    7,
+    10,
+    11,
+    12,
+    14,
+    14,
+    23,
+    34,
+    42,
+    43,
+    43,
+    49,
+    52
+   ],
+   "gosterge": 3,
+   "okey": 4,
+   "alinabilir": 28,
+   "deste": 48,
+   "tur": 1,
+   "atiklar": [
+    [],
+    [],
+    [],
+    [
+     28
+    ]
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-023",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600064,
+   "baslayan": 0
+  },
+  "hamleler": [
+   [
+    0,
+    [
+     "at",
+     18
+    ]
+   ],
+   [
+    1,
+    [
+     "al",
+     18
+    ]
+   ],
+   [
+    1,
+    [
+     "at",
+     40
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 2,
+   "evre": "cekme",
+   "el": [
+    3,
+    7,
+    10,
+    17,
+    18,
+    20,
+    29,
+    31,
+    33,
+    37,
+    39,
+    43,
+    47,
+    48
+   ],
+   "gosterge": 47,
+   "okey": 48,
+   "alinabilir": 40,
+   "deste": 48,
+   "tur": 2,
+   "atiklar": [
+    [],
+    [
+     40
+    ],
+    [],
+    []
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-024",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600065,
+   "baslayan": 1
+  },
+  "hamleler": [
+   [
+    1,
+    [
+     "at",
+     43
+    ]
+   ],
+   [
+    2,
+    [
+     "cek",
+     -1
+    ]
+   ],
+   [
+    2,
+    [
+     "at",
+     18
+    ]
+   ],
+   [
+    3,
+    [
+     "cek",
+     -1
+    ]
+   ],
+   [
+    3,
+    [
+     "at",
+     50
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 0,
+   "evre": "cekme",
+   "el": [
+    1,
+    10,
+    12,
+    15,
+    19,
+    21,
+    22,
+    23,
+    25,
+    26,
+    28,
+    44,
+    47,
+    51
+   ],
+   "gosterge": 19,
+   "okey": 20,
+   "alinabilir": 50,
+   "deste": 46,
+   "tur": 3,
+   "atiklar": [
+    [],
+    [
+     43
+    ],
+    [
+     18
+    ],
+    [
+     50
+    ]
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-025",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 600067,
+   "baslayan": 3
+  },
+  "hamleler": [
+   [
+    3,
+    [
+     "at",
+     0
+    ]
+   ],
+   [
+    0,
+    [
+     "al",
+     0
+    ]
+   ],
+   [
+    0,
+    [
+     "at",
+     52
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 1,
+   "evre": "cekme",
+   "el": [
+    17,
+    18,
+    19,
+    24,
+    28,
+    31,
+    33,
+    38,
+    39,
+    43,
+    46,
+    50,
+    51,
+    51
+   ],
+   "gosterge": 50,
+   "okey": 51,
+   "alinabilir": 52,
+   "deste": 48,
+   "tur": 2,
+   "atiklar": [
+    [
+     52
+    ],
+    [],
+    [],
+    []
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-026",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 700000,
+   "baslayan": 0
+  },
+  "hamleler": [
+   [
+    0,
+    [
+     "at",
+     25
+    ]
+   ],
+   [
+    1,
+    [
+     "al",
+     25
+    ]
+   ],
+   [
+    1,
+    [
+     "at",
+     41
+    ]
+   ],
+   [
+    2,
+    [
+     "cek",
+     -1
+    ]
+   ],
+   [
+    2,
+    [
+     "at",
+     46
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 3,
+   "evre": "cekme",
+   "el": [
+    3,
+    5,
+    7,
+    14,
+    19,
+    22,
+    26,
+    27,
+    35,
+    36,
+    38,
+    48,
+    49,
+    51
+   ],
+   "gosterge": 38,
+   "okey": 26,
+   "alinabilir": 46,
+   "deste": 47,
+   "tur": 3,
+   "atiklar": [
+    [],
+    [
+     41
+    ],
+    [
+     46
+    ],
+    []
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-027",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 700001,
+   "baslayan": 1
+  },
+  "hamleler": [],
+  "ozet": {
+   "koltuk": 1,
+   "evre": "atis",
+   "el": [
+    1,
+    3,
+    4,
+    5,
+    9,
+    10,
+    15,
+    18,
+    23,
+    26,
+    29,
+    32,
+    33,
+    39,
+    45
+   ],
+   "gosterge": 18,
+   "okey": 19,
+   "alinabilir": -1,
+   "deste": 48,
+   "tur": 0,
+   "atiklar": [
+    [],
+    [],
+    [],
+    []
+   ],
+   "el_sayilari": [
+    14,
+    15,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-028",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 700003,
+   "baslayan": 3
+  },
+  "hamleler": [],
+  "ozet": {
+   "koltuk": 3,
+   "evre": "atis",
+   "el": [
+    2,
+    4,
+    6,
+    7,
+    8,
+    10,
+    14,
+    20,
+    22,
+    30,
+    38,
+    45,
+    50,
+    51,
+    52
+   ],
+   "gosterge": 20,
+   "okey": 21,
+   "alinabilir": -1,
+   "deste": 48,
+   "tur": 0,
+   "atiklar": [
+    [],
+    [],
+    [],
+    []
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    15
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-029",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 700004,
+   "baslayan": 0
+  },
+  "hamleler": [
+   [
+    0,
+    [
+     "at",
+     51
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 1,
+   "evre": "cekme",
+   "el": [
+    1,
+    5,
+    11,
+    18,
+    22,
+    22,
+    23,
+    23,
+    26,
+    28,
+    34,
+    37,
+    42,
+    48
+   ],
+   "gosterge": 37,
+   "okey": 38,
+   "alinabilir": 51,
+   "deste": 48,
+   "tur": 1,
+   "atiklar": [
+    [
+     51
+    ],
+    [],
+    [],
+    []
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-030",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 700005,
+   "baslayan": 1
+  },
+  "hamleler": [
+   [
+    1,
+    [
+     "at",
+     52
+    ]
+   ],
+   [
+    2,
+    [
+     "cek",
+     -1
+    ]
+   ],
+   [
+    2,
+    [
+     "at",
+     14
+    ]
+   ],
+   [
+    3,
+    [
+     "al",
+     14
+    ]
+   ],
+   [
+    3,
+    [
+     "at",
+     50
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 0,
+   "evre": "cekme",
+   "el": [
+    9,
+    10,
+    19,
+    20,
+    22,
+    28,
+    30,
+    34,
+    35,
+    41,
+    42,
+    43,
+    45,
+    51
+   ],
+   "gosterge": 45,
+   "okey": 46,
+   "alinabilir": 50,
+   "deste": 47,
+   "tur": 3,
+   "atiklar": [
+    [],
+    [
+     52
+    ],
+    [],
+    [
+     50
+    ]
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-031",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 700006,
+   "baslayan": 2
+  },
+  "hamleler": [
+   [
+    2,
+    [
+     "at",
+     51
+    ]
+   ],
+   [
+    3,
+    [
+     "al",
+     51
+    ]
+   ],
+   [
+    3,
+    [
+     "at",
+     16
+    ]
+   ],
+   [
+    0,
+    [
+     "cek",
+     -1
+    ]
+   ],
+   [
+    0,
+    [
+     "at",
+     44
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 1,
+   "evre": "cekme",
+   "el": [
+    4,
+    7,
+    9,
+    11,
+    18,
+    23,
+    25,
+    25,
+    36,
+    37,
+    38,
+    38,
+    41,
+    43
+   ],
+   "gosterge": 41,
+   "okey": 42,
+   "alinabilir": 44,
+   "deste": 47,
+   "tur": 3,
+   "atiklar": [
+    [
+     44
+    ],
+    [],
+    [],
+    [
+     16
+    ]
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-032",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 700007,
+   "baslayan": 3
+  },
+  "hamleler": [
+   [
+    3,
+    [
+     "at",
+     45
+    ]
+   ],
+   [
+    0,
+    [
+     "cek",
+     -1
+    ]
+   ],
+   [
+    0,
+    [
+     "at",
+     37
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 1,
+   "evre": "cekme",
+   "el": [
+    1,
+    3,
+    6,
+    13,
+    14,
+    16,
+    18,
+    19,
+    20,
+    30,
+    31,
+    42,
+    44,
+    48
+   ],
+   "gosterge": 19,
+   "okey": 20,
+   "alinabilir": 37,
+   "deste": 47,
+   "tur": 2,
+   "atiklar": [
+    [
+     37
+    ],
+    [],
+    [],
+    [
+     45
+    ]
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-033",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 700008,
+   "baslayan": 0
+  },
+  "hamleler": [],
+  "ozet": {
+   "koltuk": 0,
+   "evre": "atis",
+   "el": [
+    4,
+    7,
+    11,
+    13,
+    17,
+    20,
+    22,
+    24,
+    25,
+    26,
+    31,
+    35,
+    36,
+    37,
+    40
+   ],
+   "gosterge": 31,
+   "okey": 32,
+   "alinabilir": -1,
+   "deste": 48,
+   "tur": 0,
+   "atiklar": [
+    [],
+    [],
+    [],
+    []
+   ],
+   "el_sayilari": [
+    15,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-034",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 700010,
+   "baslayan": 2
+  },
+  "hamleler": [
+   [
+    2,
+    [
+     "at",
+     45
+    ]
+   ],
+   [
+    3,
+    [
+     "cek",
+     -1
+    ]
+   ],
+   [
+    3,
+    [
+     "at",
+     41
+    ]
+   ],
+   [
+    0,
+    [
+     "al",
+     41
+    ]
+   ],
+   [
+    0,
+    [
+     "at",
+     27
+    ]
+   ]
+  ],
+  "ozet": {
+   "koltuk": 1,
+   "evre": "cekme",
+   "el": [
+    1,
+    8,
+    10,
+    14,
+    16,
+    20,
+    29,
+    31,
+    32,
+    32,
+    34,
+    39,
+    49,
+    50
+   ],
+   "gosterge": 39,
+   "okey": 40,
+   "alinabilir": 27,
+   "deste": 47,
+   "tur": 3,
+   "atiklar": [
+    [
+     27
+    ],
+    [],
+    [
+     45
+    ],
+    []
+   ],
+   "el_sayilari": [
+    14,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ },
+ {
+  "id": "gosterge-035",
+  "kategori": "gosterge",
+  "aciklama": "Gösterge elde ve gösterilebilir: göster.",
+  "dagitim": {
+   "tohum": 700012,
+   "baslayan": 0
+  },
+  "hamleler": [],
+  "ozet": {
+   "koltuk": 0,
+   "evre": "atis",
+   "el": [
+    1,
+    3,
+    7,
+    14,
+    20,
+    20,
+    21,
+    22,
+    25,
+    28,
+    30,
+    30,
+    38,
+    45,
+    51
+   ],
+   "gosterge": 7,
+   "okey": 8,
+   "alinabilir": -1,
+   "deste": 48,
+   "tur": 0,
+   "atiklar": [
+    [],
+    [],
+    [],
+    []
+   ],
+   "el_sayilari": [
+    15,
+    14,
+    14,
+    14
+   ]
+  },
+  "beklenen": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "kabul": [
+   [
+    "goster",
+    -1
+   ]
+  ],
+  "dogrulama": {
+   "yontem": "kural"
+  },
+  "durum": "regresyon"
+ }
+]

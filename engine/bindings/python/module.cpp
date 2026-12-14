@@ -1,6 +1,8 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
+#include <algorithm>
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <string>
@@ -9,6 +11,7 @@
 
 #include "okey/bots.hpp"
 #include "okey/decision.hpp"
+#include "okey/engine_spec.hpp"
 #include "okey/game.hpp"
 #include "okey/hand_solver.hpp"
 #include "okey/opponent_features.hpp"
@@ -223,6 +226,19 @@ EngineParams params_from(double w1, double w2, double w3, int margin) {
   return p;
 }
 
+py::list search_to_list(const std::vector<CandidateValue>& values) {
+  py::list search;
+  for (const auto& v : values) {
+    py::dict x;
+    x["action"] = v.action;
+    x["mean"] = v.mean;
+    x["se"] = v.se;
+    x["n"] = v.n;
+    search.append(x);
+  }
+  return search;
+}
+
 py::dict decision_to_dict(const Decision& d) {
   py::list discards;
   for (const auto& e : d.discards) {
@@ -240,6 +256,20 @@ py::dict decision_to_dict(const Decision& d) {
   out["deficiency"] = d.deficiency >= 0 ? py::object(py::int_(d.deficiency)) : py::object(py::none());
   out["ukeire"] = d.ukeire >= 0 ? py::object(py::int_(d.ukeire)) : py::object(py::none());
   out["discards"] = discards;
+  out["value_kind"] = d.value_kind;
+  out["value"] = d.value;
+  py::list alts;
+  for (const auto& a : d.alternatives) {
+    py::dict x;
+    x["action"] = a.action;
+    x["value"] = a.value;
+    x["delta"] = a.delta;
+    x["se"] = a.se;
+    x["deficiency"] = a.deficiency >= 0 ? py::object(py::int_(a.deficiency)) : py::object(py::none());
+    x["ukeire"] = a.ukeire >= 0 ? py::object(py::int_(a.ukeire)) : py::object(py::none());
+    alts.append(x);
+  }
+  out["alternatives"] = alts;
   return out;
 }
 
@@ -635,16 +665,7 @@ PYBIND11_MODULE(okey_engine, m) {
           d = decide_v3(obs, p, &values);
         }
         py::dict out = decision_to_dict(d);
-        py::list search;
-        for (const auto& v : values) {
-          py::dict x;
-          x["action"] = v.action;
-          x["mean"] = v.mean;
-          x["se"] = v.se;
-          x["n"] = v.n;
-          search.append(x);
-        }
-        out["search"] = search;
+        out["search"] = search_to_list(values);
         return out;
       },
       py::arg("obs"), py::arg("candidates") = EngineV3Params{}.candidates,
@@ -653,6 +674,110 @@ PYBIND11_MODULE(okey_engine, m) {
       py::arg("seed") = EngineV3Params{}.mc.seed,
       "Engine v3 kararı (v2 + düz Monte Carlo arama). 'search': aday değerleri (en iyiden kötüye; "
       "arama yapılmadıysa boş). time_budget_ms > 0 ise bütçe dolunca durur (en az 16 dünya).");
+
+  m.def(
+      "canonical_spec",
+      [](const std::string& spec) {
+        const EngineSpec e = parse_engine_spec(spec);
+        return e.version == 1 ? to_spec(e.v1) : e.version == 2 ? to_spec(e.v2) : to_spec(e.v3);
+      },
+      py::arg("spec"),
+      "Motor tanımının kanonik isimli biçimi (tüm anahtarlar). Örn. 'enginev2(w2=1.5)' → "
+      "'enginev2(w1=100,w2=1.5,...)'. Geçersiz tanımda ValueError.");
+
+  m.def(
+      "decide",
+      [](const Observation& obs, const std::string& spec) {
+        if (obs.rules == nullptr) throw py::value_error("gözlem bir oyundan alınmalı");
+        const EngineSpec e = parse_engine_spec(spec);
+        std::vector<CandidateValue> values;
+        Decision d;
+        {
+          py::gil_scoped_release release;
+          d = decide(obs, e, &values);
+        }
+        py::dict out = decision_to_dict(d);
+        out["search"] = search_to_list(values);
+        return out;
+      },
+      py::arg("obs"), py::arg("spec") = "enginev2",
+      "Motor tanımıyla karar (enginev1/2/3, isimli ya da eski biçim). 'search' yalnız v3'te dolu. "
+      "obs olaylarla alınmalı.");
+
+  m.def(
+      "evaluate_actions",
+      [](const Game& game, const std::vector<Action>& actions, const std::string& mode, int worlds, int threads,
+         std::uint64_t seed) {
+        if (worlds < 1 || threads < 1) throw py::value_error("worlds, threads >= 1 olmalı");
+        EvalMode m;
+        if (mode == "oracle") m = EvalMode::Oracle;
+        else if (mode == "model") m = EvalMode::Model;
+        else if (mode == "uniform") m = EvalMode::Uniform;
+        else throw py::value_error("mode: oracle, model ya da uniform");
+        MonteCarloParams mc;
+        mc.worlds = worlds;
+        mc.threads = threads;
+        mc.seed = seed;
+        std::vector<CandidateValue> values;
+        {
+          py::gil_scoped_release release;
+          values = evaluate_actions(game, actions, m, mc);
+        }
+        return search_to_list(values);
+      },
+      py::arg("game"), py::arg("actions"), py::arg("mode") = "oracle", py::arg("worlds") = 1000,
+      py::arg("threads") = 1, py::arg("seed") = 1,
+      "Sırası gelen oyuncunun adaylarının beklenen puanı (hızlı politika rollout'ları, ortak rastgele "
+      "sayılar). mode: 'oracle' (gerçek eller, deste karıştırılır), 'model' ya da 'uniform' (gözlemden "
+      "örneklenen dünyalar). Sonuç en iyiden kötüye: [{action, mean, se, n}].");
+
+  m.def(
+      "time_decisions",
+      [](const std::string& spec, const std::string& opponent, int games, std::uint64_t seed,
+         std::optional<RulesProfile> rules) {
+        if (games < 1) throw py::value_error("games >= 1 olmalı");
+        const RulesProfile r = rules_or_default(rules);
+        std::vector<double> ms;
+        {
+          py::gil_scoped_release release;
+          auto me = make_bot(spec);
+          std::array<std::unique_ptr<Bot>, kNumSeats> opp;
+          for (int s = 1; s < kNumSeats; ++s) opp[s] = make_bot(opponent);
+          for (int i = 0; i < games; ++i) {
+            Game g(r, seed + static_cast<std::uint64_t>(i), i % kNumSeats);
+            Rng rng(seed ^ (0x9E3779B97F4A7C15ULL * static_cast<std::uint64_t>(i + 1)));
+            while (!g.finished()) {
+              const int s = g.turn_seat();
+              Bot& b = s == 0 ? *me : *opp[s];
+              const Observation obs = g.observe(s, b.needs_events());
+              Action a;
+              if (s == 0) {
+                const auto t0 = std::chrono::steady_clock::now();
+                a = b.act(obs, rng);
+                ms.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+              } else {
+                a = b.act(obs, rng);
+              }
+              g.apply(s, a);
+            }
+          }
+        }
+        std::sort(ms.begin(), ms.end());
+        double sum = 0.0;
+        for (double x : ms) sum += x;
+        auto q = [&](double p) { return ms[std::min(ms.size() - 1, static_cast<std::size_t>(p * ms.size()))]; };
+        py::dict out;
+        out["n"] = ms.size();
+        out["mean_ms"] = sum / ms.size();
+        out["p50_ms"] = q(0.5);
+        out["p99_ms"] = q(0.99);
+        out["max_ms"] = ms.back();
+        return out;
+      },
+      py::arg("spec"), py::arg("opponent") = "enginev1", py::arg("games") = 20, py::arg("seed") = 1,
+      py::arg("rules") = py::none(),
+      "Botun karar süresi: koltuk 0'da spec, diğerlerinde opponent; her act() çağrısı ölçülür "
+      "(tek iş parçacığı). {n, mean_ms, p50_ms, p99_ms, max_ms}.");
 
   m.def(
       "predict_opponent",

@@ -2,6 +2,7 @@
 
 #include "okey/decision.hpp"
 #include "okey/hand_solver.hpp"
+#include "okey/engine_spec.hpp"
 #include "okey/search.hpp"
 
 #include <algorithm>
@@ -216,6 +217,12 @@ Action HumanLikeBot::act(const Observation& obs, Rng& rng) {
 // --- Fabrika ---
 
 std::unique_ptr<Bot> make_bot(const std::string& spec) {
+  if (spec.rfind("enginev", 0) == 0) {
+    const EngineSpec e = parse_engine_spec(spec);
+    if (e.version == 1) return std::make_unique<EngineBotV1>(e.v1);
+    if (e.version == 2) return std::make_unique<EngineBotV2>(e.v2);
+    return std::make_unique<EngineBotV3>(e.v3);
+  }
   std::vector<std::string> parts;
   std::stringstream ss(spec);
   std::string item;
@@ -231,37 +238,6 @@ std::unique_ptr<Bot> make_bot(const std::string& spec) {
       double temp = parts.size() >= 2 ? std::stod(parts[1]) : 1.5;
       double mistake = parts.size() == 3 ? std::stod(parts[2]) : 0.1;
       return std::make_unique<HumanLikeBot>(temp, mistake);
-    }
-    if (kind == "enginev1" && (parts.size() == 1 || parts.size() == 5)) {
-      EngineParams p;
-      if (parts.size() == 5) {
-        p.w_deficiency = std::stod(parts[1]);
-        p.w_ukeire = std::stod(parts[2]);
-        p.w_danger = std::stod(parts[3]);
-        p.take_margin = std::stoi(parts[4]);
-      }
-      return std::make_unique<EngineBotV1>(p);
-    }
-    if (kind == "enginev2" && (parts.size() == 1 || parts.size() == 5)) {
-      EngineV2Params p;
-      if (parts.size() == 5) {
-        p.base.w_danger = std::stod(parts[1]);
-        p.wait_weight = std::stod(parts[2]);
-        p.defense_threshold = std::stod(parts[3]);
-        p.live_ukeire = std::stoi(parts[4]) != 0;
-      }
-      return std::make_unique<EngineBotV2>(p);
-    }
-    if (kind == "enginev3" && (parts.size() == 1 || parts.size() == 5)) {
-      EngineV3Params p;
-      if (parts.size() == 5) {
-        p.candidates = std::stoi(parts[1]);
-        p.mc.worlds = std::stoi(parts[2]);
-        p.z = std::stod(parts[3]);
-        p.use_model = std::stoi(parts[4]) != 0;
-        if (p.candidates < 1 || p.mc.worlds < 1) throw std::invalid_argument("enginev3");
-      }
-      return std::make_unique<EngineBotV3>(p);
     }
   } catch (const std::logic_error&) {
     throw std::invalid_argument("geçersiz bot parametresi: " + spec);

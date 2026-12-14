@@ -116,6 +116,16 @@ std::vector<CandidateValue> monte_carlo(int seat, const std::vector<Action>& can
 // fazla geçerse seçilir, yoksa v2'nin kararı kalır (gürültülü tahminler arasında en büyüğü seçmenin
 // yanlılığına karşı). Gösterge v2'den. Dünyalar rakip modeli (sinir ağı) ile örneklenir.
 // Ayrıntılar ve ölçümler: docs/kararlar/0006-faz5-arama.md.
+// Konum değerlendirmesi (Faz 6 regresyon pozisyonları): sırası gelen oyuncunun adaylarının beklenen
+// puanı, ortak rastgele sayılarla.
+//   Oracle: gerçek rakip elleri, deste karıştırılır (gizli elleri bilen hakem).
+//   Model / Uniform: dünyalar gözlemden örneklenir (rakip modeli ağırlıklı / düzgün); oyuncunun
+//   bilgisiyle en iyi hamle.
+// Rollout'lar hızlı politikayla oynanır; sonuç sıralıdır (en iyi önce).
+enum class EvalMode { Oracle, Model, Uniform };
+std::vector<CandidateValue> evaluate_actions(const Game& game, const std::vector<Action>& candidates, EvalMode mode,
+                                             const MonteCarloParams& mc);
+
 struct EngineV3Params {
   EngineV2Params base{};
   int candidates = 4;     // K: aramaya giren en iyi atış sayısı
@@ -132,6 +142,9 @@ struct EngineV3Params {
 //   arama_atis (başka taş atıldı), arama_al (soldan alındı), arama_cek (desteden çekildi),
 //   arama_bekle (bitirilebilirken okey atarak bitiş için beklendi).
 // values: verilirse aramanın aday değerleri (arama yapılmadıysa boş).
+// Açıklama: arama yapıldıysa value_kind "ev", value seçilenin beklenen puanı, alternatives aramanın
+// en iyi 2 diğer adayı (se: aramanın en iyisine göre eşli farkın standart hatası). Arama yapılmadıysa
+// v2'nin açıklaması.
 Decision decide_v3(const Observation& obs, const EngineV3Params& params = {},
                    std::vector<CandidateValue>* values = nullptr);
 

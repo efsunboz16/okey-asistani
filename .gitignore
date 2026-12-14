@@ -20,3 +20,6 @@ data/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Üretilen inceleme sayfası (python -m sim.positions sayfa)
+positions/inceleme.html

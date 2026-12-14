@@ -218,6 +218,42 @@ Decision decide_core(const Observation& obs, const EngineParams& params, const D
     }
     if (!can_draw) return take("al_zorunlu");
     if (t == obs.okey) return take("al_okey");
+    // Açıklama: iki seçeneğin skoru (−w1·eksik + w2·ilerleten). Alınca en iyi atıştan sonraki el,
+    // çekince bugünkü el (tehlike çekme kararına girmez).
+    auto explain_draw = [&](UkeireCalc& calc, const TileCounts& h15, int d0) {
+      if (!params.explain) return;
+      const double w2 = params.w_ukeire / in.scale;
+      Alternative draw, takeo;
+      draw.action = Action::draw_pile();
+      draw.deficiency = d0;
+      const int uk_draw = calc(static_cast<Tile>(t), d0, 0);
+      draw.ukeire = (uk_draw + in.scale / 2) / in.scale;
+      draw.value = -params.w_deficiency * d0 + w2 * uk_draw;
+      takeo.action = Action::take_discard(static_cast<Tile>(t));
+      int best_d = std::numeric_limits<int>::max(), best_uk = -1;
+      for (int u = 0; u < kNumTileTypes; ++u) {
+        if (h15[u] == 0 || u == t || u == obs.okey) continue;
+        TileCounts h = h15;
+        --h[u];
+        best_d = std::min(best_d, deficiency(h, obs.okey, rules));
+      }
+      for (int u = 0; u < kNumTileTypes; ++u) {
+        if (h15[u] == 0 || u == t || u == obs.okey) continue;
+        TileCounts h = h15;
+        --h[u];
+        if (deficiency(h, obs.okey, rules) != best_d) continue;
+        best_uk = std::max(best_uk, calc(static_cast<Tile>(u), best_d, 0));
+      }
+      takeo.deficiency = best_d;
+      takeo.ukeire = (best_uk + in.scale / 2) / in.scale;
+      takeo.value = -params.w_deficiency * best_d + w2 * best_uk;
+      const bool took = out.action.type == ActionType::TakeDiscard;
+      Alternative alt = took ? draw : takeo;
+      out.value_kind = "skor";
+      out.value = took ? takeo.value : draw.value;
+      alt.delta = out.value - alt.value;
+      out.alternatives = {alt};
+    };
     TileCounts h15 = obs.hand;
     ++h15[t];
     if (!finish_options(h15, obs.okey, rules).empty()) {
@@ -245,7 +281,9 @@ Decision decide_core(const Observation& obs, const EngineParams& params, const D
     }
     if (best_d < d0) {
       out.deficiency = best_d;
-      return take("al_eksik_azaliyor");
+      take("al_eksik_azaliyor");
+      explain_draw(calc, h15, d0);
+      return out;
     }
     out.deficiency = d0;
     if (best_d == d0) {
@@ -262,12 +300,15 @@ Decision decide_core(const Observation& obs, const EngineParams& params, const D
         const int uk = calc(o.tile, o.deficiency, need);
         if (uk >= need) {
           out.ukeire = (uk + in.scale / 2) / in.scale;
-          return take("al_ilerleten_artiyor");
+          take("al_ilerleten_artiyor");
+          explain_draw(calc, h15, d0);
+          return out;
         }
       }
     }
     out.action = Action::draw_pile();
     out.explanation_key = "cek_desteden";
+    explain_draw(calc, h15, d0);
     return out;
   }
 
@@ -289,10 +330,8 @@ Decision decide_core(const Observation& obs, const EngineParams& params, const D
   std::vector<Tile> candidates;
   for (const auto& a : acts)
     if (a.type == ActionType::Discard) candidates.push_back(static_cast<Tile>(a.tile));
-  {
-    UkeireCalc calc(obs.hand, obs.okey, rules, in.weights);
-    out.discards = evaluate_with(calc, obs.hand, obs.okey, rules, in, params, candidates);
-  }
+  UkeireCalc calc(obs.hand, obs.okey, rules, in.weights);
+  out.discards = evaluate_with(calc, obs.hand, obs.okey, rules, in, params, candidates);
   const DiscardEval& best = out.discards.front();
   out.action = Action::discard(best.tile);
   out.deficiency = best.deficiency;
@@ -315,6 +354,41 @@ Decision decide_core(const Observation& obs, const EngineParams& params, const D
     if (e.deficiency == best.deficiency && e.ukeire >= 0 && e.ukeire < best.ukeire) ukeire_decided = true;
   }
   out.explanation_key = danger_changed ? danger_key : ukeire_decided ? "at_ilerleten_en_cok" : "at_en_az_eksik";
+  if (!params.explain) return out;
+
+  // Açıklama: ilk üç adayın skoru kesinleşene kadar budanmış adayları kesin hesapla. Budanmışların
+  // skoru üst sınırdır; kesinleşince yalnız düşer, en iyi aday değişmez.
+  const double w2 = params.w_ukeire / in.scale;
+  for (bool changed = true; changed;) {
+    changed = false;
+    const std::size_t top = std::min<std::size_t>(3, out.discards.size());
+    for (std::size_t i = 0; i < top; ++i) {
+      DiscardEval& e = out.discards[i];
+      if (e.ukeire >= 0) continue;
+      const int uk = calc(e.tile, e.deficiency, 0);
+      e.ukeire = (uk + in.scale / 2) / in.scale;
+      e.score = -params.w_deficiency * e.deficiency - params.w_danger * e.danger + w2 * uk;
+      changed = true;
+    }
+    if (changed)
+      std::stable_sort(out.discards.begin(), out.discards.end(), [](const DiscardEval& a, const DiscardEval& b) {
+        if (a.score != b.score) return a.score > b.score;
+        return a.tile > b.tile;
+      });
+  }
+  const DiscardEval& chosen = out.discards.front();
+  out.value_kind = "skor";
+  out.value = chosen.score;
+  for (std::size_t i = 1; i < out.discards.size() && out.alternatives.size() < 2; ++i) {
+    const DiscardEval& e = out.discards[i];
+    Alternative a;
+    a.action = Action::discard(e.tile);
+    a.value = e.score;
+    a.delta = out.value - e.score;
+    a.deficiency = e.deficiency;
+    a.ukeire = e.ukeire;
+    out.alternatives.push_back(a);
+  }
   return out;
 }
 
@@ -349,9 +423,12 @@ Decision decide_v2(const Observation& obs, const EngineV2Params& params) {
   }
 
   const auto& wait = pred[right_of(obs.seat)].wait;
+  const double progress =
+      std::clamp(1.0 - static_cast<double>(obs.draw_pile_count) / initial_pile_count(rules), 0.0, 1.0);
+  const double late = 1.0 + params.danger_late * progress;
   for (int t = 0; t < kNumTileTypes; ++t) {
-    in.danger[t] = params.base.w_danger * simple_danger(static_cast<Tile>(t), fb.tracker(), obs.okey, rules) +
-                   params.wait_weight * wait[t];
+    in.danger[t] = late * (params.base.w_danger * simple_danger(static_cast<Tile>(t), fb.tracker(), obs.okey, rules) +
+                           params.wait_weight * wait[t]);
     if (wait[t] > params.defense_threshold) in.danger[t] += kDefensePenalty;
   }
   EngineParams eff = params.base;
@@ -371,10 +448,16 @@ Decision decide_v2(const Observation& obs, const EngineV2Params& params) {
   return out;
 }
 
-Action EngineBotV2::act(const Observation& obs, Rng&) { return decide_v2(obs, params_).action; }
+Action EngineBotV2::act(const Observation& obs, Rng&) {
+  EngineV2Params p = params_;
+  p.base.explain = false;  // açıklama kararı değiştirmez
+  return decide_v2(obs, p).action;
+}
 
 Action EngineBotV1::act(const Observation& obs, Rng&) {
-  return decide_v1(obs, Tracker::from_observation(obs), params_).action;
+  EngineParams p = params_;
+  p.explain = false;
+  return decide_v1(obs, Tracker::from_observation(obs), p).action;
 }
 
 }  // namespace okey

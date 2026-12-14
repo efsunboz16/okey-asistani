@@ -335,3 +335,28 @@ TEST(EngineBotV3, SpecParsing) {
   EXPECT_THROW(make_bot("enginev3:x:32:2:1"), std::invalid_argument);
   EXPECT_EQ(make_bot("fast")->name(), "fast");
 }
+
+// Konum değerlendirmesi: bitirebilen elde üç modda da bitiş en iyi; sonuç deterministik; yasal
+// olmayan aday reddedilir.
+TEST(EvaluateActions, FinishIsBestInEveryModeAndIllegalIsRejected) {
+  const std::vector<Tile> hand = {T(S, 1),  T(S, 2),  T(S, 3),  T(M, 4),  T(M, 5),  T(M, 6),  T(K, 7), T(K, 8),
+                                  T(K, 9),  T(K, 10), T(S, 11), T(M, 11), T(K, 11), T(Si, 11), T(M, 1)};
+  const Game g = make_game(hand);
+  const std::vector<Action> cands = {Action::discard(T(S, 1)), Action::finish(T(M, 1)), Action::discard(T(K, 7))};
+  MonteCarloParams mc;
+  mc.worlds = 24;
+  mc.seed = 3;
+  for (EvalMode mode : {EvalMode::Oracle, EvalMode::Model, EvalMode::Uniform}) {
+    const auto a = evaluate_actions(g, cands, mode, mc);
+    const auto b = evaluate_actions(g, cands, mode, mc);
+    ASSERT_EQ(a.size(), 3u);
+    EXPECT_EQ(a.front().action, Action::finish(T(M, 1)));
+    for (std::size_t i = 0; i < a.size(); ++i) {
+      EXPECT_EQ(a[i].action, b[i].action);
+      EXPECT_EQ(a[i].mean, b[i].mean);
+      EXPECT_EQ(a[i].n, 24);
+      if (i > 0) EXPECT_LE(a[i].mean, a[i - 1].mean);
+    }
+  }
+  EXPECT_THROW(evaluate_actions(g, {Action::discard(T(Si, 5))}, EvalMode::Oracle, mc), std::invalid_argument);
+}
