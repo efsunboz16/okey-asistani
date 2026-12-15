@@ -13,6 +13,8 @@ dependencies = ["pyyaml>=6.0"]
 dev = ["pytest>=8.0", "ruff>=0.6"]
 # Rakip modeli eğitimi (Faz 4B). İsteğe bağlı: uv sync --group ml
 ml = ["torch>=2.7", "numpy>=1.26"]
+# Algı verisi (Faz 8): görüntü işleme ve sentetik taş üretimi. uv sync --group ml --group vision
+vision = ["opencv-python-headless>=4.10", "pillow>=10.4", "numpy>=1.26"]
 
 [tool.scikit-build]
 cmake.source-dir = "engine"
@@ -21,7 +23,8 @@ wheel.packages = ["sim"]
 build-dir = "build/py/{wheel_tag}"
 
 [tool.pytest.ini_options]
-testpaths = ["sim/tests"]
+testpaths = ["sim/tests", "vision/tests"]
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100

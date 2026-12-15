@@ -13,7 +13,8 @@ Kurallar: [docs/kurallar.md](docs/kurallar.md) · Kararlar: [docs/kararlar/](doc
 | `sim/` | Python simülatör, botlar, arena |
 | `app/` | React Native (Expo) uygulaması |
 | `sim/ml/` | Rakip modeli sinir ağı eğitimi (PyTorch, isteğe bağlı `ml` grubu) |
-| `vision/`, `opponent_net/`, `positions/` | Sonraki fazlar |
+| `vision/` | Algı verisi: etiket şeması, içe aktarıcılar, sentetik üretici, Label Studio köprüsü (Faz 8, isteğe bağlı `vision` grubu) |
+| `opponent_net/`, `positions/` | Sonraki fazlar |
 
 ## Geliştirme
 
@@ -147,5 +148,8 @@ OKEY_SOLVER_SCALE=280 build/engine/Release/okey_tests --gtest_filter='*NoLargerS
 
 Uygulama (Android, Faz 7 manuel girişli MVP): bkz. [app/README.md](app/README.md) ve
 [docs/raporlar/faz7.md](docs/raporlar/faz7.md).
+
+Algı verisi (Faz 8): bkz. [vision/README.md](vision/README.md) ve
+[docs/raporlar/faz8.md](docs/raporlar/faz8.md).
 
 Windows'ta Python eklentisi MSVC ile derlenir (python.org Python'u MSVC ile derlenmiştir).

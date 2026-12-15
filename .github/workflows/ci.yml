@@ -31,11 +31,11 @@ jobs:
         with:
           python-version: "3.12"
       - name: Ortam ve C++ modülü
-        run: uv sync
+        run: uv sync --group vision
       - name: Test
         run: uv run pytest -q
       - name: Lint
-        run: uv run ruff check sim
+        run: uv run ruff check sim vision
 
   app:
     name: Uygulama (TypeScript lint + typecheck + test)
