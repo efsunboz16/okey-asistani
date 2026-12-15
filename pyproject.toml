@@ -15,6 +15,21 @@ dev = ["pytest>=8.0", "ruff>=0.6"]
 ml = ["torch>=2.7", "numpy>=1.26"]
 # Algı verisi (Faz 8): görüntü işleme ve sentetik taş üretimi. uv sync --group ml --group vision
 vision = ["opencv-python-headless>=4.10", "pillow>=10.4", "numpy>=1.26"]
+# Algı modelleri (Faz 9): YOLO11n dedektörü, MobileNetV3 sınıflandırıcı, TFLite dışa aktarımı.
+# uv sync --group ml --group vision --group perception
+perception = [
+  "ultralytics>=8.3",
+  "torchvision>=0.26",
+  "tensorflow>=2.19",
+  "tf-keras>=2.19",
+  "onnx>=1.17",
+  "onnx2tf>=1.27",
+  "onnxslim>=0.1.50",
+  "onnxruntime>=1.20",
+  "onnx-graphsurgeon>=0.5",
+  "sng4onnx>=1.0.4",
+  "ai-edge-litert>=2.0",
+]
 
 [tool.scikit-build]
 cmake.source-dir = "engine"
@@ -41,6 +56,7 @@ explicit = true
 [tool.uv.sources]
 # CUDA 12.8 derlemesi (RTX 50 serisi dahil); macOS'ta PyPI'daki CPU sürümü.
 torch = [{ index = "pytorch-cu128", marker = "sys_platform == 'win32' or sys_platform == 'linux'" }]
+torchvision = [{ index = "pytorch-cu128", marker = "sys_platform == 'win32' or sys_platform == 'linux'" }]
 
 [tool.uv]
 # C++ kaynakları değişince `uv sync` modülü yeniden derlesin.

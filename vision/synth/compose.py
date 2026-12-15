@@ -260,10 +260,17 @@ def compose_scene(
     kind: str | None = None,
     lighting: str | None = None,
     hand: bool | None = None,
+    photo_rng: random.Random | None = None,
 ) -> Scene:
+    """Bir sahne üretir. ``photo_rng`` verilirse ışık seçimi ve fotometrik bozulmalar ondan gelir.
+
+    Yerleşim ve perspektif ``rng``'den gelir. Böylece aynı ıstakanın tripoddan çekilmiş ardışık
+    kareleri üretilebilir (zamansal oylama ölçümü). Verilmezse her şey ``rng``'den gelir.
+    """
+    prng = photo_rng or rng
     W, H = size
     kind = kind or rng.choice(["istaka", "istaka", "masa"])
-    lighting = lighting or rng.choice(list(augment.LIGHTINGS))
+    lighting = lighting or prng.choice(list(augment.LIGHTINGS))
     hand = rng.random() < 0.3 if hand is None else hand
     canvas = table_background(rng, W, H)
     ids = np.full((H, W), -1, np.int32)
@@ -291,12 +298,12 @@ def compose_scene(
             x0, y0 = float(xs.min()), float(ys.min())
             boxes.append(Box("el", (x0, y0, float(xs.max() + 1) - x0, float(ys.max() + 1) - y0)))
 
-    img = augment.apply_lighting(img, lighting, rng)
-    if rng.random() < 0.5:
-        img = augment.add_shadow(img, rng)
-    if rng.random() < 0.4:
-        img = augment.blur(img, rng)
-    if rng.random() < 0.5:
-        img = augment.add_noise(img, rng)
-    img = augment.jpeg(img, rng.randint(45, 95))
+    img = augment.apply_lighting(img, lighting, prng)
+    if prng.random() < 0.5:
+        img = augment.add_shadow(img, prng)
+    if prng.random() < 0.4:
+        img = augment.blur(img, prng)
+    if prng.random() < 0.5:
+        img = augment.add_noise(img, prng)
+    img = augment.jpeg(img, prng.randint(45, 95))
     return Scene(img, boxes, lighting, set_name, kind)

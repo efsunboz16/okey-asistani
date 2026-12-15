@@ -24,6 +24,7 @@ from vision.dataset import DATA, Holdout, Record
 from vision.schema import DETECT_CLASSES
 
 CROP_HEIGHT = 128
+PAD = 0.08
 MIN_CROP_VISIBLE = 0.85
 
 
@@ -33,6 +34,27 @@ def _open(root: Path, rec: Record) -> Image.Image:
     if img.size != (rec.width, rec.height):
         raise ValueError(f"{rec.image}: görüntü {img.size}, kayıt {(rec.width, rec.height)}")
     return img
+
+
+def cut(img: Image.Image, bbox) -> tuple[Image.Image, bool]:
+    """Kutuyu %8 payla keser; yatay (yan yatmış) taşı 90° çevirip dikey yapar.
+
+    Eğitim kırpıntıları ve çalışma anındaki algı hattı aynı kesimi kullanır.
+    """
+    x, y, w, h = bbox
+    px, py = w * PAD, h * PAD
+    c = img.crop(
+        (
+            max(0, round(x - px)),
+            max(0, round(y - py)),
+            min(img.width, round(x + w + px)),
+            min(img.height, round(y + h + py)),
+        )
+    )
+    rotated = c.width > 1.15 * c.height
+    if rotated:
+        c = c.transpose(Image.Transpose.ROTATE_90)
+    return c, rotated
 
 
 def export_crops(records: list[Record], root: Path, out: Path, holdout: Holdout) -> list[dict]:
@@ -47,21 +69,9 @@ def export_crops(records: list[Record], root: Path, out: Path, holdout: Holdout)
         img = _open(root, rec)
         stem = Path(rec.image).with_suffix("").as_posix().replace("/", "_")
         for k, b in enumerate(boxes):
-            x, y, w, h = b.bbox
-            px, py = w * 0.08, h * 0.08
-            c = img.crop(
-                (
-                    max(0, x - px),
-                    max(0, y - py),
-                    min(img.width, x + w + px),
-                    min(img.height, y + h + py),
-                )
-            )
+            c, rotated = cut(img, b.bbox)
             if c.width < 4 or c.height < 4:
                 continue
-            rotated = c.width > 1.15 * c.height  # yan yatmış taş: dikey kırpıntıya çevir
-            if rotated:
-                c = c.transpose(Image.Transpose.ROTATE_90)
             c = c.resize((max(1, round(c.width * CROP_HEIGHT / c.height)), CROP_HEIGHT))
             rel = f"{split}/{rec.source}/{stem}-{k:03d}.jpg"
             (out / rel).parent.mkdir(parents=True, exist_ok=True)

@@ -81,3 +81,34 @@ def test_visible_fraction_counts_area_outside_canvas(faces):
     )  # yarısı dışarıda
     area = int((ids == 0).sum())
     assert compose.visible_fraction(area, quad) == pytest.approx(0.5, abs=0.06)
+
+
+def test_photo_rng_keeps_layout_and_changes_pixels(faces):
+    a = compose.compose_scene(
+        faces,
+        "s",
+        random.Random(7),
+        size=(320, 240),
+        kind="istaka",
+        hand=False,
+        lighting="gun_isigi",
+        photo_rng=random.Random(1),
+    )
+    b = compose.compose_scene(
+        faces,
+        "s",
+        random.Random(7),
+        size=(320, 240),
+        kind="istaka",
+        hand=False,
+        lighting="gun_isigi",
+        photo_rng=random.Random(2),
+    )
+    assert a.boxes == b.boxes
+    assert not np.array_equal(a.image, b.image)
+
+
+def test_default_path_unchanged_by_photo_rng_option(faces):
+    a = compose.compose_scene(faces, "s", random.Random(3), size=(320, 240))
+    b = compose.compose_scene(faces, "s", random.Random(3), size=(320, 240), photo_rng=None)
+    assert np.array_equal(a.image, b.image) and a.boxes == b.boxes

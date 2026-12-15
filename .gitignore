@@ -23,3 +23,6 @@ Thumbs.db
 
 # Üretilen inceleme sayfası (python -m sim.positions sayfa)
 positions/inceleme.html
+
+# Ultralytics AMP denetimi yolo11n.pt dosyasını çalışma klasörüne indirir
+/*.pt

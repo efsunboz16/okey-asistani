@@ -15,6 +15,7 @@ interface Props {
   onNew: () => void;
   onContinue: (s: Session) => void;
   onHistory: () => void;
+  onVision: () => void;
 }
 
 export function HomeScreen(p: Props) {
@@ -35,6 +36,7 @@ export function HomeScreen(p: Props) {
         />
       ) : null}
       <Button title={`Kayıtlı oyunlar (${p.savedCount})`} onPress={p.onHistory} testID="history" />
+      <Button title="Algı ölçümü (kamera modelleri)" kind="ghost" onPress={p.onVision} testID="vision-bench" />
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Ayarlar</Text>

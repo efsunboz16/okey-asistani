@@ -160,3 +160,11 @@ def test_landscape_boxes_are_rotated_to_portrait(tmp_path):
     assert img.height == crops.CROP_HEIGHT and img.width < img.height
     assert rows[0]["rotated90"] is True
     assert rows[0]["label"]["yon"] is None  # 90° dönüşte dik/ters bilgisi geçersizleşir
+
+
+def test_cut_pads_and_rotates_landscape():
+    img = Image.fromarray(np.zeros((100, 200, 3), np.uint8))
+    c, rotated = crops.cut(img, (10, 10, 50, 20))
+    assert rotated and c.size == pytest.approx((20 * 1.16, 50 * 1.16), abs=1)
+    c, rotated = crops.cut(img, (10, 10, 20, 30))
+    assert not rotated and c.size == pytest.approx((20 * 1.16, 30 * 1.16), abs=1)

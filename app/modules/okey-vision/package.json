@@ -1,0 +1,12 @@
+{
+  "name": "okey-vision",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Okey Asistanı algı modelleri (TFLite / LiteRT) için yerel Expo modülü",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "peerDependencies": {
+    "expo": "*",
+    "react-native": "*"
+  }
+}

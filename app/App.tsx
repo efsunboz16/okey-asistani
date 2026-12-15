@@ -20,9 +20,10 @@ import { GameScreen } from './src/ui/GameScreen';
 import { HistoryScreen } from './src/ui/HistoryScreen';
 import { HomeScreen } from './src/ui/HomeScreen';
 import { SetupScreen } from './src/ui/SetupScreen';
+import { VisionBenchScreen } from './src/ui/VisionBenchScreen';
 import { colors } from './src/ui/theme';
 
-type Screen = 'home' | 'setup' | 'game' | 'history';
+type Screen = 'home' | 'setup' | 'game' | 'history' | 'vision';
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('home');
@@ -73,6 +74,7 @@ export default function App() {
             go('game');
           }}
           onHistory={() => go('history')}
+          onVision={() => go('vision')}
         />
       ) : null}
       {screen === 'setup' ? (
@@ -109,6 +111,7 @@ export default function App() {
           onBack={() => go('home')}
         />
       ) : null}
+      {screen === 'vision' ? <VisionBenchScreen onBack={() => go('home')} /> : null}
       <StatusBar style="dark" />
     </View>
   );

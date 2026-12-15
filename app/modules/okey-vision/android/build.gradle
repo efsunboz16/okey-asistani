@@ -1,0 +1,31 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.okeyasistani'
+version = '0.0.1'
+
+android {
+  namespace "com.okeyasistani.vision"
+  defaultConfig {
+    versionCode 1
+    versionName "0.0.1"
+  }
+  androidResources {
+    noCompress 'tflite'
+  }
+}
+
+dependencies {
+  // LiteRT (TensorFlow Lite'ın yeni adı). org.tensorflow.lite.Interpreter API'si (ADR 0010).
+  implementation 'com.google.ai.edge.litert:litert:2.4.2'
+}
+
+// LiteRT 2.4 Kotlin 2.4 ile derlenmiş; Expo SDK 58 Kotlin 2.2 kullanıyor. Biz yalnız Java API'sini
+// (org.tensorflow.lite.Interpreter) çağırdığımız için metadata sürüm denetimi bu modülde atlanır.
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+  compilerOptions {
+    freeCompilerArgs.add("-Xskip-metadata-version-check")
+  }
+}

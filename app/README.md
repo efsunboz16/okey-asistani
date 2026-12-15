@@ -33,6 +33,11 @@ npm run android          # prebuild + derleme + cihaza/emülatöre kurulum
 config plugin ile yapın. Yeniden üretmek için: `npx expo prebuild --platform android --clean`.
 Yerel bir modül eklendiğinde (ör. `expo-speech`) prebuild ve derleme yeniden yapılmalıdır.
 
+Algı ölçüm ekranı (`modules/okey-vision`, Faz 9) TFLite modellerini ve örnek kırpıntıları
+`modules/okey-vision/android/src/main/assets/` altından okur. Bu klasör git'e girmez (veri lisansı
+ve boyut). Depo kökünde `python -m vision.perception.appassets` ile üretilir; yoksa ekran hata gösterir,
+uygulamanın geri kalanı etkilenmez.
+
 Windows notu: Metro'yu `C:\…` yolundan başlatın. Sürücü harfi küçükken (`c:\…`) Metro bağlantılı
 yerel paketi (`okey-engine`) çözemiyor.
 

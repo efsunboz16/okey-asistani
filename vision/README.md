@@ -71,3 +71,42 @@ label-studio start
    Görevler en düşük güvenden başlayarak sıralanır.
 4. Düzeltin. Export → JSON. Sonra `python -m vision.labelstudio import <manifest> export.json`
    düzeltmeleri manifeste yazar.
+
+## Algı modelleri (Faz 9)
+
+Kararlar: [docs/kararlar/0010-faz9-algi-modelleri.md](../docs/kararlar/0010-faz9-algi-modelleri.md) ·
+Rapor: [docs/raporlar/faz9.md](../docs/raporlar/faz9.md)
+
+```sh
+uv sync --group ml --group vision --group perception      # ultralytics, torchvision, tensorflow, onnx2tf…
+
+python -m vision.crops --holdout-set svg-okeytasi --holdout-set kuleuven-a --holdout-lighting sari_ampul --yolo
+python -m vision.perception.classifier train              # MobileNetV3-small, 3 başlık -> data/models/classifier.pt
+python -m vision.perception.classifier eval               # test alt grupları, karışan çiftler, kalibrasyon
+python -m vision.perception.detector train                # YOLO11n (tas, el) -> data/models/detector.pt
+python -m vision.perception.detector eval
+python -m vision.perception.pipeline rack                 # ıstaka okuma: tek kare ve 5 karelik oylama
+python -m vision.perception.export classifier             # ONNX -> TFLite INT8 (onnx2tf)
+python -m vision.perception.export detector               # Ultralytics -> TFLite INT8
+python -m vision.perception.export eval                   # INT8 doğruluğu, masaüstü gecikmesi
+python -m vision.perception.pipeline rack --backend tflite
+python -m vision.perception.appassets                     # modelleri uygulamanın ölçüm ekranına koy
+```
+
+Ultralytics, `vision/perception/ultra.py` üzerinden yüklenir:
+
+- ayar dosyası projeye özeldir (`vision/data/ultralytics`),
+- kullanım istatistiği gönderimi (`sync`) kapalıdır,
+- pip ile kendiliğinden kurulum kapalıdır.
+
+Ultralytics AGPL-3.0 lisanslıdır (ADR 0010).
+
+| Modül | Görev |
+|---|---|
+| `perception/normalize.py` | Taş zemininden beyaz dengesi |
+| `perception/classifier.py` | Sınıflandırıcı modeli, eğitim (maskeli kayıp, 180° artırma), sıcaklık ölçekleme, değerlendirme |
+| `perception/detector.py` | YOLO11n eğitimi ve test alt gruplarında ölçüm |
+| `perception/rackeval.py` | IoU eşleme, ıstaka doğruluğu, zamansal oylama |
+| `perception/pipeline.py` | Dedektör, kesim ve sınıflandırıcı hattı; ayrılmış koşullarda ıstaka ölçümü |
+| `perception/export.py` | TFLite INT8 dışa aktarımı, INT8 doğruluğu, gecikme |
+| `perception/appassets.py` | Uygulama ölçüm ekranının modelleri ve örnekleri |

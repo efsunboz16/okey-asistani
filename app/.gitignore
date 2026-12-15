@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# algı modelleri ve örnekleri: python -m vision.perception.appassets üretir (veri lisansı, boyut)
+/modules/okey-vision/android/src/main/assets/
