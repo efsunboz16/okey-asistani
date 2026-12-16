@@ -23,8 +23,12 @@ export type BenchmarkResult = {
   expected: number;
 };
 
+/** Telefondaki video tekrarı: <dış dosyalar>/tekrar/<oyun>/{video.mp4, truth.json}. */
+export type ReplayEntry = { name: string; path: string; truth: string };
+
 type OkeyVisionNative = {
   benchmark(runs: number, threads: number): Promise<BenchmarkResult>;
+  listReplays(): Promise<ReplayEntry[]>;
 };
 
 export default requireNativeModule<OkeyVisionNative>('OkeyVision');
@@ -52,6 +56,15 @@ export type OkeyCameraProps = ViewProps & {
   threads?: number;
   /** Verilirse düşük çözünürlüklü video bu dosyaya kaydedilir. */
   recordPath?: string | null;
+  /** Video tekrarı (Faz 11): verilirse kamera yerine bu video oynatılır ve işlenir. */
+  source?: string | null;
+  /** Videonun kare süresi (ms); source'tan önce verilir. */
+  frameMs?: number;
+  /** Videoda başlanacak zaman (ms): kurulumdan oyuna geçişte kalınan yerden sürer. */
+  startAt?: number;
+  /** Videoda durulacak zaman (ms; 0: sonuna kadar). Kurulum ekranı burada durur. */
+  stopAt?: number;
+  onReplayEnd?: (e: { nativeEvent: { t: number } }) => void;
   onObservation?: (e: { nativeEvent: NativeObservation }) => void;
   onCameraError?: (e: { nativeEvent: { message: string } }) => void;
   ref?: Ref<OkeyCameraHandle>;

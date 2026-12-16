@@ -26,6 +26,8 @@ export interface CameraSession {
   pipeline: VisionPipeline;
   review: ReviewQueue;
   log: ObservationLog | null;
+  /** Video tekrarı (Faz 11): kamera yerine bu video, kurulumda kalınan yerden sürer. */
+  replay?: { name: string; path: string; frameMs: number; startAt: number } | null;
 }
 
 interface Props {
@@ -36,8 +38,6 @@ interface Props {
   guide: Guide | null;
   layout: number[][];
   myTurn: boolean;
-  /** Video tekrarı (Faz 11): verilirse kamera yerine bu video oynar. */
-  source?: { name: string; path: string } | null;
 }
 
 interface GuideView {
@@ -49,7 +49,8 @@ interface GuideView {
 
 const EMPTY_VIEW: GuideView = { targets: [], moves: [], boxes: new Map(), rows: [[], []] };
 
-export function CameraPanel({ camera, okey, onEvents, guide, layout, myTurn, source }: Props) {
+export function CameraPanel({ camera, okey, onEvents, guide, layout, myTurn }: Props) {
+  const source = camera.replay ?? null;
   const { width } = useWindowDimensions();
   const w = width - 32;
   const h = (w * 4) / 3; // dikey 3:4 kare
@@ -112,7 +113,11 @@ export function CameraPanel({ camera, okey, onEvents, guide, layout, myTurn, sou
           ref={ref}
           style={StyleSheet.absoluteFill}
           active
-          recordPath={camera.log?.videoUri ?? null}
+          recordPath={source ? null : (camera.log?.videoUri ?? null)}
+          frameMs={source?.frameMs}
+          startAt={source?.startAt}
+          source={source?.path ?? null}
+          onReplayEnd={() => setStatus('Video bitti')}
           onObservation={(e) => onObservation(e.nativeEvent)}
           onCameraError={(e) => setError(e.nativeEvent.message)}
         />

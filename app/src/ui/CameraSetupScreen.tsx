@@ -1,7 +1,7 @@
 // Kamerayla oyun kurulumu (ADR 0011): yerleşim rehberi, bölge işaretleme, eli ve göstergeyi
 // okuma. Okunan kurulum, emin olunmayan taşlar işaretli olarak kurulum ekranına aktarılır.
 
-import { OkeyCameraView, type NativeObservation } from 'okey-vision';
+import OkeyVision, { OkeyCameraView, type NativeObservation, type ReplayEntry } from 'okey-vision';
 import { useEffect, useRef, useState } from 'react';
 import { PermissionsAndroid, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
@@ -9,6 +9,7 @@ import { tileName } from '../model/tiles';
 import { saveZones } from '../storage/files';
 import { ZONE_STEPS, addPoint, isComplete, newMarking, undoPoint, type Marking } from '../vision/calibration';
 import { VisionPipeline } from '../vision/pipeline';
+import { parseReplayTruth, type ReplayInfo } from '../vision/replay';
 import { setupFrom, type SetupReading } from '../vision/table';
 import type { Zones } from '../vision/zones';
 import { Button } from './Button';
@@ -16,13 +17,22 @@ import { TileView } from './Tile';
 import { bottomInset, colors, topInset } from './theme';
 import { ZoneOverlay } from './ZoneOverlay';
 
+/** Video tekrarıyla kurulum (Faz 11): oyun ekranı videoyu kalınan yerden sürdürür. */
+export interface ReplayStart {
+  name: string;
+  path: string;
+  frameMs: number;
+  startAt: number;
+  startingSeat: number;
+}
+
 interface Props {
   savedZones: Zones | null;
-  onRead: (pipeline: VisionPipeline, reading: SetupReading) => void;
+  onRead: (pipeline: VisionPipeline, reading: SetupReading, replay: ReplayStart | null) => void;
   onCancel: () => void;
 }
 
-type Step = 'guide' | 'mark' | 'read';
+type Step = 'guide' | 'pick' | 'mark' | 'read';
 
 export function CameraSetupScreen({ savedZones, onRead, onCancel }: Props) {
   const { width } = useWindowDimensions();
@@ -36,6 +46,29 @@ export function CameraSetupScreen({ savedZones, onRead, onCancel }: Props) {
     savedZones ? new VisionPipeline(savedZones) : null,
   );
   const lastUi = useRef(0);
+  const lastT = useRef(0);
+  const [replays, setReplays] = useState<ReplayEntry[] | null>(null);
+  const [replay, setReplay] = useState<(ReplayInfo & { path: string }) | null>(null);
+  const [replayError, setReplayError] = useState<string | null>(null);
+
+  function openReplays() {
+    setStep('pick');
+    OkeyVision.listReplays()
+      .then(setReplays)
+      .catch((e: Error) => setReplayError(e.message));
+  }
+
+  function pickReplay(e: ReplayEntry) {
+    try {
+      const info = parseReplayTruth(e.truth, e.name);
+      setReplay({ ...info, path: e.path });
+      setPipeline(new VisionPipeline(info.zones));
+      setReading(null);
+      setStep('read');
+    } catch (err) {
+      setReplayError((err as Error).message);
+    }
+  }
 
   useEffect(() => {
     PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA).then((r) =>
@@ -46,6 +79,7 @@ export function CameraSetupScreen({ savedZones, onRead, onCancel }: Props) {
   function onObservation(o: NativeObservation) {
     const p = pipeline;
     if (!p || step !== 'read') return;
+    lastT.current = o.t;
     p.push(o);
     if (o.t - lastUi.current < 500) return; // ekranı saniyede iki kez güncelle
     lastUi.current = o.t;
@@ -97,6 +131,11 @@ export function CameraSetupScreen({ savedZones, onRead, onCancel }: Props) {
           <OkeyCameraView
             style={StyleSheet.absoluteFill}
             active
+            frameMs={replay?.frameMs}
+            stopAt={replay?.startT}
+            source={replay?.path ?? null}
+            onReplayEnd={() => setReplayError(null)}
+            onCameraError={(e) => setReplayError(e.nativeEvent.message)}
             onObservation={(e) => onObservation(e.nativeEvent)}
           />
           <ZoneOverlay
@@ -125,7 +164,32 @@ export function CameraSetupScreen({ savedZones, onRead, onCancel }: Props) {
           {savedZones ? (
             <Button title="Kayıtlı bölgeleri kullan" onPress={() => setStep('read')} testID="use-saved-zones" />
           ) : null}
+          <Button title="Video tekrarı (taşsız deneme)" onPress={openReplays} testID="replay" />
         </>
+      ) : null}
+
+      {replayError ? <Text style={styles.error}>{replayError}</Text> : null}
+
+      {step === 'pick' ? (
+        <View style={styles.card}>
+          <Text style={styles.section}>Video tekrarı</Text>
+          <Text style={styles.text}>
+            Sentetik bir oyun videosu kamera yerine oynatılır; algı, takip ve yönlendirme canlıdaki gibi çalışır.
+          </Text>
+          {replays === null ? (
+            <Text style={styles.text}>Aranıyor…</Text>
+          ) : replays.length === 0 ? (
+            <Text style={styles.text}>
+              Telefonda tekrar videosu yok. Bilgisayardan kopyala: adb push &lt;oyun klasörü&gt;
+              /sdcard/Android/data/com.okeyasistani.app/files/tekrar/
+            </Text>
+          ) : (
+            replays.map((e) => (
+              <Button key={e.name} title={e.name} onPress={() => pickReplay(e)} testID={`replay-${e.name}`} />
+            ))
+          )}
+          <Button title="Geri" kind="ghost" onPress={() => setStep('guide')} />
+        </View>
       ) : null}
 
       {step === 'mark' && cur ? (
@@ -165,14 +229,31 @@ export function CameraSetupScreen({ savedZones, onRead, onCancel }: Props) {
                 title="Bu eli kullan"
                 kind="primary"
                 disabled={reading.hand.length === 0 || !pipeline}
-                onPress={() => pipeline && onRead(pipeline, reading)}
+                onPress={() =>
+                  pipeline &&
+                  onRead(
+                    pipeline,
+                    reading,
+                    replay
+                      ? {
+                          name: replay.name,
+                          path: replay.path,
+                          frameMs: replay.frameMs,
+                          startAt: Math.max(lastT.current, replay.startT) + replay.frameMs,
+                          startingSeat: replay.startingSeat,
+                        }
+                      : null,
+                  )
+                }
                 testID="use-reading"
               />
             </>
           ) : (
             <Text style={styles.text}>Taşlar okunuyor…</Text>
           )}
-          <Button title="Bölgeleri yeniden işaretle" kind="ghost" onPress={() => setStep('mark')} />
+          {replay ? null : (
+            <Button title="Bölgeleri yeniden işaretle" kind="ghost" onPress={() => setStep('mark')} />
+          )}
         </View>
       ) : null}
     </ScrollView>

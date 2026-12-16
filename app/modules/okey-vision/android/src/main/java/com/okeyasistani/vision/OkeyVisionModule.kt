@@ -30,12 +30,32 @@ class OkeyVisionModule : Module() {
       benchmark(runs.coerceIn(1, 500), threads.coerceIn(1, 8))
     }
 
+    // Faz 11 video tekrarı: <dış dosyalar>/tekrar/<oyun>/{video.mp4, truth.json} (adb push ile).
+    AsyncFunction("listReplays") {
+      val root = context.getExternalFilesDir("tekrar") ?: return@AsyncFunction emptyList<Map<String, String>>()
+      (root.listFiles() ?: emptyArray())
+        .filter { it.isDirectory && java.io.File(it, "video.mp4").exists() && java.io.File(it, "truth.json").exists() }
+        .sortedBy { it.name }
+        .map {
+          mapOf(
+            "name" to it.name,
+            "path" to java.io.File(it, "video.mp4").absolutePath,
+            "truth" to java.io.File(it, "truth.json").readText(),
+          )
+        }
+    }
+
     // Faz 10 kamera görünümü (OkeyCameraView.kt, ADR 0011).
     View(OkeyCameraView::class) {
-      Events("onObservation", "onCameraError")
+      Events("onObservation", "onCameraError", "onReplayEnd")
       Prop("active") { view: OkeyCameraView, on: Boolean -> view.active = on }
       Prop("threads") { view: OkeyCameraView, n: Int -> view.threads = n.coerceIn(1, 8) }
       Prop("recordPath") { view: OkeyCameraView, path: String? -> view.recordPath = path }
+      // Faz 11 video tekrarı (ADR 0012 §1): frameMs ve startAt, source'tan önce verilmeli.
+      Prop("frameMs") { view: OkeyCameraView, ms: Int -> view.frameMs = ms.coerceIn(10, 2000) }
+      Prop("startAt") { view: OkeyCameraView, ms: Double -> view.startAt = ms.toLong().coerceAtLeast(0) }
+      Prop("stopAt") { view: OkeyCameraView, ms: Double -> view.stopAt = ms.toLong().coerceAtLeast(0) }
+      Prop("source") { view: OkeyCameraView, path: String? -> view.source = path }
       AsyncFunction("saveCrop") { view: OkeyCameraView, box: List<Double>, path: String ->
         view.saveCrop(box, path)
       }

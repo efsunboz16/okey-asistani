@@ -20,7 +20,7 @@ import {
   type Settings,
 } from './src/storage/files';
 import type { CameraSession } from './src/ui/CameraPanel';
-import { CameraSetupScreen } from './src/ui/CameraSetupScreen';
+import { CameraSetupScreen, type ReplayStart } from './src/ui/CameraSetupScreen';
 import type { VisionPipeline } from './src/vision/pipeline';
 import { ReviewQueue } from './src/vision/review';
 import type { SetupReading } from './src/vision/table';
@@ -41,6 +41,7 @@ export default function App() {
   const [camera, setCamera] = useState<CameraSession | null>(null);
   const [reading, setReading] = useState<SetupReading | null>(null);
   const pipeline = useRef<VisionPipeline | null>(null);
+  const [replay, setReplay] = useState<ReplayStart | null>(null);
 
   function updateSession(s: Session) {
     setSession(s);
@@ -106,23 +107,30 @@ export default function App() {
         <CameraSetupScreen
           savedZones={loadZones()}
           onCancel={() => go('home')}
-          onRead={(p, r) => {
+          onRead={(p, r, rp) => {
             pipeline.current = p;
             setReading(r);
+            setReplay(rp);
             go('camera-setup');
           }}
         />
       ) : null}
       {screen === 'camera-setup' && reading ? (
         <SetupScreen
-          initial={reading}
+          initial={replay ? { ...reading, startingSeat: replay.startingSeat } : reading}
           onCancel={() => go('home')}
           onStart={(setup: Setup) => {
             const s = newSession(setup, new Date());
             const p = pipeline.current;
             if (p) {
               p.start(setup.startingSeat, setup.hand);
-              setCamera({ pipeline: p, review: new ReviewQueue(), log: new ObservationLog(s.id, { zones: p.zones, setup }) });
+              setCamera({
+                pipeline: p,
+                review: new ReviewQueue(),
+                // Video tekrarında kayıt tutulmaz: gözlemler zaten videodan yeniden üretilebilir.
+                log: replay ? null : new ObservationLog(s.id, { zones: p.zones, setup }),
+                replay,
+              });
             }
             updateSession(s);
             go('game');

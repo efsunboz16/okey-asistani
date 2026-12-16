@@ -4,8 +4,12 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.media.MediaMetadataRetriever
+import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import android.util.Size
+import android.widget.ImageView
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -40,6 +44,8 @@ import java.util.concurrent.Executors
  * - Analiz karesi ekran yönüne döndürülür. Dedektör yalnız kare değişince çalışır (Perception).
  * - Her kare bir gözlem olarak JS'e gider (onObservation). Olay mantığı JS'tedir (src/vision).
  * - İsteğe bağlı düşük çözünürlüklü video kaydı (recordPath).
+ * - Video tekrarı (Faz 11, ADR 0012 §1): `source` bir video yoluysa kamera bağlanmaz; video kare kare
+ *   açılır, gösterilir ve aynı Perception ile işlenir. Gözlem zamanı videodaki zamandır.
  */
 @SuppressLint("ViewConstructor")
 class OkeyCameraView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
@@ -47,12 +53,20 @@ class OkeyCameraView(context: Context, appContext: AppContext) : ExpoView(contex
 
   private val onObservation by EventDispatcher()
   private val onCameraError by EventDispatcher()
+  private val onReplayEnd by EventDispatcher()
 
   private val previewView = PreviewView(context).apply {
     scaleType = PreviewView.ScaleType.FIT_CENTER
     implementationMode = PreviewView.ImplementationMode.COMPATIBLE
   }
+  private val imageView = ImageView(context).apply {
+    scaleType = ImageView.ScaleType.FIT_CENTER
+    visibility = GONE
+  }
   private val executor: ExecutorService = Executors.newSingleThreadExecutor()
+
+  /** Tekrar döngüsünün kuşağı: değişince eski döngü durur. */
+  @Volatile private var replayGen = 0
   private var perception: Perception? = null
   private var provider: ProcessCameraProvider? = null
   private var videoCapture: VideoCapture<Recorder>? = null
@@ -65,6 +79,30 @@ class OkeyCameraView(context: Context, appContext: AppContext) : ExpoView(contex
       if (value) start() else stop()
     }
   var threads = 4
+  var frameMs = 150
+    set(value) {
+      if (field == value) return
+      field = value
+      if (active && source != null) start()
+    }
+  var startAt = 0L
+    set(value) {
+      if (field == value) return
+      field = value
+      if (active && source != null) start()
+    }
+  var stopAt = 0L
+    set(value) {
+      if (field == value) return
+      field = value
+      if (active && source != null) start()
+    }
+  var source: String? = null
+    set(value) {
+      if (field == value) return
+      field = value
+      if (active) start()
+    }
   var recordPath: String? = null
     set(value) {
       if (field == value) return
@@ -74,9 +112,22 @@ class OkeyCameraView(context: Context, appContext: AppContext) : ExpoView(contex
 
   init {
     addView(previewView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    addView(imageView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
   }
 
   private fun start() {
+    replayGen++
+    val path = source
+    if (path != null) {
+      provider?.unbindAll()
+      stopRecording()
+      previewView.visibility = GONE
+      imageView.visibility = VISIBLE
+      startReplay(path, replayGen)
+      return
+    }
+    imageView.visibility = GONE
+    previewView.visibility = VISIBLE
     val owner = appContext.currentActivity as? LifecycleOwner
     if (owner == null) {
       onCameraError(mapOf("message" to "Etkinlik yaşam döngüsü yok"))
@@ -96,7 +147,7 @@ class OkeyCameraView(context: Context, appContext: AppContext) : ExpoView(contex
 
   private fun bind(owner: LifecycleOwner) {
     val p = provider ?: return
-    if (!active) return
+    if (!active || source != null) return
     stopRecording()
     p.unbindAll()
     val fourThree = ResolutionSelector.Builder()
@@ -163,6 +214,58 @@ class OkeyCameraView(context: Context, appContext: AppContext) : ExpoView(contex
     }
   }
 
+  private fun startReplay(path: String, gen: Int) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+      onCameraError(mapOf("message" to "Video tekrarı Android 9 ya da üstünü gerektirir"))
+      return
+    }
+    val step = frameMs.coerceAtLeast(1)
+    val from = startAt
+    val until = stopAt
+    executor.execute {
+      val r = MediaMetadataRetriever()
+      try {
+        r.setDataSource(path.removePrefix("file://"))
+        val count = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toIntOrNull()
+          ?: throw IllegalStateException("videonun kare sayısı okunamadı")
+        val per = perception ?: Perception(context, threads).also { perception = it }
+        val t0 = SystemClock.elapsedRealtime() - from
+        var i = (from / step).toInt()
+        while (replayGen == gen && i < count) {
+          // Sıralı kareler toplu açılır (tek tek açmak her seferinde anahtar kareden başlar).
+          val batch = r.getFramesAtIndex(i, minOf(BATCH, count - i))
+          var k = 0
+          while (replayGen == gen && k < batch.size) {
+            if (until > 0 && (i + k).toLong() * step > until) {
+              i = count // kurulum karesine gelindi: son kare ekranda kalır
+              break
+            }
+            val bmp = batch[k]
+            post { imageView.setImageBitmap(bmp) }
+            val obs = per.process(Image.of(bmp), (i + k).toLong() * step)
+            post { onObservation(obs) }
+            val due = (i + k + 1).toLong() * step
+            val elapsed = SystemClock.elapsedRealtime() - t0
+            if (elapsed < due) {
+              Thread.sleep(due - elapsed)
+              k++
+            } else {
+              // Geride kaldıysa ara kareler atlanır (kameradaki "en sonuncuyu tut" gibi).
+              k = maxOf(k + 1, (elapsed / step).toInt() - i)
+            }
+          }
+          if (i < count) i += maxOf(k, batch.size)
+        }
+        if (replayGen == gen) post { onReplayEnd(mapOf("t" to minOf(i, count).toLong() * step)) }
+      } catch (e: Exception) {
+        Log.e(TAG, "tekrar", e)
+        if (replayGen == gen) post { onCameraError(mapOf("message" to (e.message ?: "video açılamadı"))) }
+      } finally {
+        r.release()
+      }
+    }
+  }
+
   /** Görüş alanı kırpması ve ekran yönüne döndürme. */
   private fun toFrame(image: ImageProxy): Bitmap {
     val full = image.toBitmap()
@@ -190,6 +293,7 @@ class OkeyCameraView(context: Context, appContext: AppContext) : ExpoView(contex
   }
 
   private fun stop() {
+    replayGen++
     stopRecording()
     provider?.unbindAll()
   }
@@ -205,5 +309,6 @@ class OkeyCameraView(context: Context, appContext: AppContext) : ExpoView(contex
 
   companion object {
     private const val TAG = "OkeyCamera"
+    private const val BATCH = 16
   }
 }
