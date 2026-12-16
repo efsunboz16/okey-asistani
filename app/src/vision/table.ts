@@ -7,6 +7,7 @@
 
 import { EV, type EventCode, SEAT_NAMES } from '../model/session.ts';
 import { NUM_TILE_TYPES, tileName } from '../model/tiles.ts';
+import type { Box } from './observation.ts';
 
 /** Kararlılık penceresi: durum bu kadar süre değişmeden ve elsiz kalmalı. */
 export const STABLE_MS = 600;
@@ -17,6 +18,8 @@ export interface Seen {
   track: number;
   tile: number;
   conf: number;
+  /** Normalize kutu [x, y, w, h] (0–1); yönlendirme vurguları için. */
+  box?: Box;
 }
 
 export interface Snapshot {

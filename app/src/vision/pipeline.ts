@@ -77,7 +77,13 @@ export class VisionPipeline {
       const p: [number, number] = [cx / this.w, cy / this.h];
       const zone = zoneAt(p, this.zones);
       if (zone === null) continue;
-      const seen: Seen = { track: tr.id, tile: this.tracker.label(tr), conf: this.tracker.conf(tr) };
+      const b = tr.box;
+      const seen: Seen = {
+        track: tr.id,
+        tile: this.tracker.label(tr),
+        conf: this.tracker.conf(tr),
+        box: [b[0] / this.w, b[1] / this.h, b[2] / this.w, b[3] / this.h],
+      };
       if (zone === 'istaka') rack.push({ seen, p });
       else if (zone === 'deste') snap.deste.push(seen);
       else snap.piles[Number(zone.slice(5))].push(seen);

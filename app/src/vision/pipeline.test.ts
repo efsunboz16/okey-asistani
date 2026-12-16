@@ -119,3 +119,13 @@ test('hemen alınan atış: kararsız karelerde görülen taş olaya yazılır',
     { type: EV.DISCARD, seat: 2, tile: tileId(2, 3) },
   ]);
 });
+
+test('snapshot kutuyu normalize verir', () => {
+  const p = new VisionPipeline(ZONES);
+  const d: Det = { b: [64, 240, 32, 48], s: 4, r: 1, c: 0.999 };
+  p.push({ t: 0, w: 640, h: 480, el: false, tiles: [d] });
+  p.push({ t: 100, w: 640, h: 480, el: false, tiles: [d] });
+  const box = p.snapshot().piles[3][0].box;
+  assert.ok(box);
+  [0.1, 0.5, 0.05, 0.1].forEach((v, i) => assert.ok(Math.abs(box[i] - v) < 1e-9));
+});
