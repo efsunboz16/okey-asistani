@@ -11,13 +11,13 @@
 | Taş sınıflandırma doğruluğu | ≥ %99,5, görülmemiş set dahil | Görülmemiş sentetik set %99,56, görülmemiş ışık %99,57; **görülmemiş gerçek takım %96,97**; tümü %99,26 | ❌ |
 | Istaka okuma, tek kare | ≥ %97 | **%98,25** (oyun bilgisi: sayı, renk, sahte) | ✅ |
 | Istaka okuma, 5 kare oylama | ≥ %99,5 | **%98,25** | ❌ |
-| Algı hattı, orta seviye telefon | ≤ 60 ms/kare | Telefonda ölçülmedi. Emülatörde 140,5 ms; modeller yalnız ~56 ms | ⏳ |
+| Algı hattı, orta seviye telefon | ≤ 60 ms/kare | Poco X6 Pro (Dimensity 8300), release: **~148 ms**; dedektör tek başına ~102 ms | ❌ |
 
 Özet:
 - Sentetik verideki ayrılmış set ve ışıkta sınıflandırıcı hedefin üstünde.
 - Gerçek fotoğraflarda (Rummikub, KU Leuven, eğitimde hiç görülmemiş takım) %97'de kalıyor.
 - Hataların hepsi düşük güvenli tahminlerde. "Emin değilse sor" kuralı bu açığı kapatabilir (aşağıda).
-- Telefon gecikmesi gerçek cihazda ölçülmeden bilinmiyor.
+- Telefonda kare başına ~148 ms; hedefin 2,5 katı. Darboğaz dedektör (~102 ms).
 
 ## Modeller
 
@@ -172,13 +172,32 @@ Aynı ekranın eşlik denetimleri:
 - İlkel dizilere geçince 85 ms'ye indi. Sonuç bit düzeyinde aynı.
 - Canlı kamerada (Faz 10) kare doğrudan 640×480 istenirse küçültme kalkar; letterbox yalnız kopyalamaya iner.
 
+**Telefon** (Xiaomi Poco X6 Pro, 2311DRK48G, Dimensity 8300 / MT6897, Android 16; release yapı,
+30 tekrarın ortancası):
+
+| İş parçacığı | Ön işleme | Dedektör | 15 taş | Toplam | p90 |
+|---|---:|---:|---:|---:|---:|
+| 4 | 35,2 ms | 102,2 ms | 11,9 ms | 148,8 ms | 156,0 ms |
+| 1 | 34,4 ms | 100,8 ms | 11,7 ms | 146,4 ms | 151,3 ms |
+| 4 (tekrar) | 35,0 ms | 103,5 ms | 11,7 ms | 150,0 ms | 156,9 ms |
+
+Telefonda da eşlik tutuyor: örnek kırpıntılarda 277/280, örnek sahnede 18/18 taş.
+
+Gözlemler:
+- **Hedef tutmuyor.** Kare başına ~148 ms; hedef 60 ms. Dimensity 8300 orta-üst sınıf bir yonga; gerçek orta seviye telefonda süre daha uzun olur.
+- **Dedektör iş parçacığıyla hızlanmıyor.** 1 ve 4 iş parçacığı aynı (~101 ms). Ölçüm sırasında birden çok çekirdek çalışıyor, yani ayar etkili; ama süre değişmiyor. Olası neden: XNNPACK dinamik aralık türevinin evrişimlerini hızlandırmıyor ve bunlar TFLite'ın yedek çekirdeklerine düşüyor. Doğrulanmadı.
+- **float16 dedektör telefonda daha yavaş.** Debug yapıda, 1 iş parçacığıyla 238 ms.
+- **Debug ile release farkı.** Debug yapıda ön işleme 135–824 ms arasında oynuyordu; release'de 35 ms. Ölçümler release ile yapılmalı.
+- **Release yapı R8 ile açılışta çöküyor.** R8, WorkManager'ın Room veritabanı sınıfını siliyor. Ölçüm R8 kapalı yapıldı (`-Pandroid.enableMinifyInReleaseBuilds=false`). Dağıtımdan önce R8 kuralı eklenmeli.
+
 Masaüstü ve emülatör, telefonun yerine geçmez.
 - Dinamik aralık türevi ARM'da XNNPACK'in INT8 çekirdekleriyle çalışır. x86'daki oran telefona taşınmaz.
-- **≤ 60 ms hedefi gerçek telefonda ölçülmeden açık kalır.**
-- Hedefi tutmazsa yollar:
+- Telefonda hedef tutmadı. Yollar, beklenen etkiye göre:
   - dedektörü 480 ya da 416 px girişe indirmek (kare başına iş ~%45–60 azalır),
-  - QAT ile tam INT8,
-  - dedektörü her karede değil, ıstaka değiştiğinde çalıştırmak.
+  - QAT ile tam INT8 (XNNPACK'in INT8 evrişimleri çok iş parçacığına ölçeklenir),
+  - dedektörü her karede değil, ıstaka değiştiğinde çalıştırmak (taşlar takip edilir, yalnız
+    sınıflandırıcı ~12 ms),
+  - NNAPI ya da GPU temsilcisini denemek.
 
 ## Uygulama
 
@@ -212,8 +231,7 @@ Notlar:
 
 - **Niceleme:** INT8 yerine float16 (sınıflandırıcı) ve dinamik aralık (dedektör). Gerekçe ölçüm; ADR 0010 bölüm 5.
 - **Ölçüm tanımları:** ıstaka okuma iki ölçüyle raporlanıyor. Kadraj kenarı yok sayılıyor. İlk tanımın sonucu da veriliyor.
-- **Cihaz testi:** yalnız emülatör (kullanıcı kararı).
-  - Gerçek telefon gecikmesi bekliyor.
+- **Cihaz testi:** emülatör kararlaştırılmıştı. Sonradan kullanıcının isteğiyle bağlı telefonda da ölçüldü.
   - 15 dakikalık ısınma testi bekliyor.
 - **CoreML / iOS:** ertelendi (ADR 0008).
 
@@ -222,5 +240,10 @@ Notlar:
 - **"Emin değilse sor".** Sayı güveni < 0,99 olan taşı oyuncuya sor. Test bölmesinde taşların %4,6'sı sorulur; kalanlarda doğruluk %99,99.
 - **Kadraj kuralı.** Kenara değen taşı okuma; ıstakayı kadraja tam almayı iste.
 - **Yön başlığı.** Oyunda kullanılmıyor. Gerçek yön etiketi gelene kadar (Faz 8 açığı) karar verdirmemeli.
-- **Gerçek telefon ölçümü.** Hedef ≤ 60 ms. Tutmazsa önce dedektör girişini küçült.
+- **Gecikme.** Telefonda ~148 ms, hedef 60 ms.
+  - Önce dedektör girişini küçült (416 px).
+  - Sonra dedektörü yalnız ıstaka değişince çalıştır.
+  - Sonra QAT dene.
+  - Kameradan doğrudan 640×480 kare iste.
+- **Release yapı.** R8 açıkken açılışta çöküyor (WorkManager/Room). Keep kuralı gerekli.
 - **Gerçek Okey verisi.** Roboflow setleri ve yön etiketi (Faz 8) gerçek takım doğruluğunu artırmanın en doğrudan yolu.

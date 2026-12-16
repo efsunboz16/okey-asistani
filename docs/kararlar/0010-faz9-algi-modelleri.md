@@ -26,7 +26,8 @@ Kullanıcı kararları (2026-12-15):
 - **Mobil çalışma zamanı:** TFLite (onnx2tf + TensorFlow), plandaki gibi.
 - **Gerçek test seti:** `kuleuven-a` (beyaz Rummikub takımı) bütünüyle teste ayrılır.
 - **Cihaz testi:** uygulamaya bir ölçüm ekranı eklenir ve emülatörde ölçülür. Gerçek telefon
-  ölçümü bekliyor kalır.
+  ölçümü bekliyor kalır. (2026-12-16: kullanıcının isteğiyle bağlı telefonda da ölçüldü; sonuç
+  Faz 9 raporunda.)
 
 ## Kararlar
 
