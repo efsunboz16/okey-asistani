@@ -68,6 +68,28 @@ export function HomeScreen(p: Props) {
             testID="home-toggle-sound"
           />
         </View>
+        <View style={styles.setting}>
+          <View style={styles.flex}>
+            <Text style={styles.label}>Büyük yazı</Text>
+            <Text style={styles.hint}>Talimat bandı ve öneri daha büyük yazılır.</Text>
+          </View>
+          <Switch
+            value={p.settings.largeText}
+            onValueChange={(v) => p.onSettings({ ...p.settings, largeText: v })}
+            testID="home-toggle-large"
+          />
+        </View>
+        <View style={styles.setting}>
+          <View style={styles.flex}>
+            <Text style={styles.label}>Titreşim</Text>
+            <Text style={styles.hint}>Sıra sana gelince telefon titrer.</Text>
+          </View>
+          <Switch
+            value={p.settings.vibrate}
+            onValueChange={(v) => p.onSettings({ ...p.settings, vibrate: v })}
+            testID="home-toggle-vibrate"
+          />
+        </View>
       </View>
       <Text style={styles.version}>Motor {p.engineVersion}</Text>
     </ScrollView>

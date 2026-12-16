@@ -6,10 +6,11 @@
 
 import * as Speech from 'expo-speech';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, Vibration, View } from 'react-native';
 
 import { ENGINE_MODES, analyzeTable } from '../engine';
 import type { EngineDecision, TableState } from '../engine/types';
+import { guideFor } from '../guide/guide';
 import { actionText, alternativeText, eventText, reasonText, searchNote, speechText } from '../model/explain';
 import {
   EV,
@@ -29,6 +30,7 @@ import type { Settings } from '../storage/files';
 import type { GameEvent } from '../vision/table';
 import { Button } from './Button';
 import { CameraPanel, type CameraSession } from './CameraPanel';
+import { GuideBanner } from './GuideBanner';
 import { Rack } from './Rack';
 import { TileView } from './Tile';
 import { TileGrid } from './TileGrid';
@@ -116,6 +118,13 @@ export function GameScreen({ session, settings, onChange, onSettings, onExit, ca
     return () => clearTimeout(id);
   }, [n, myTurn, settings.mode]);
 
+  // Sıra bana geçtiğinde bir kez titreşim (ADR 0012 §4).
+  const wasMyTurn = useRef(myTurn);
+  useEffect(() => {
+    if (myTurn && !wasMyTurn.current && settings.vibrate) Vibration.vibrate(150);
+    wasMyTurn.current = myTurn;
+  }, [myTurn, settings.vibrate]);
+
   // Kameranın masa durumu oturumdan yeniden kurulur (elle giriş, geri alma, kabul edilmeyen olay).
   function resyncCamera(events: readonly Omit<TableEvent, 'at'>[]) {
     camera?.pipeline.start(session.setup.startingSeat, session.setup.hand, events);
@@ -183,6 +192,7 @@ export function GameScreen({ session, settings, onChange, onSettings, onExit, ca
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <GuideBanner guide={guideFor(state, current?.decision ?? null)} large={settings.largeText} />
       <Header state={state} settings={settings} onSettings={onSettings} onExit={onExit} />
       {camera && state.phase !== 'finished' ? (
         <CameraPanel camera={camera} okey={state.okey} onEvents={commitCamera} />
@@ -335,6 +345,7 @@ function Opponents({ state }: { state: TableState }) {
 }
 
 function DecisionCard({ advice, thinking, settings }: { advice: Advice | null; thinking: boolean; settings: Settings }) {
+  const [why, setWhy] = useState(false);
   if (thinking || !advice) {
     return (
       <View style={[styles.card, styles.decision]}>
@@ -357,19 +368,26 @@ function DecisionCard({ advice, thinking, settings }: { advice: Advice | null; t
       <Text style={styles.decisionLabel}>ÖNERİ</Text>
       <View style={styles.row}>
         {d.action.tile >= 0 ? <TileView tile={d.action.tile} size="lg" /> : null}
-        <Text style={styles.decisionText} testID="decision-text">
+        <Text style={[styles.decisionText, settings.largeText && styles.large]} testID="decision-text">
           {actionText(d.action)}
         </Text>
       </View>
-      <Text style={styles.reason}>{reasonText(d)}</Text>
-      {d.alternatives.length > 0 ? (
-        <Text style={styles.onFelt}>Diğer: {d.alternatives.map((a) => alternativeText(a, d.valueKind)).join(' · ')}</Text>
+      <Button title={why ? 'Gizle' : 'Neden?'} kind="ghost" onPress={() => setWhy(!why)} testID="why" />
+      {why ? (
+        <>
+          <Text style={styles.reason}>{reasonText(d)}</Text>
+          {d.alternatives.length > 0 ? (
+            <Text style={styles.onFelt}>
+              Diğer: {d.alternatives.map((a) => alternativeText(a, d.valueKind)).join(' · ')}
+            </Text>
+          ) : null}
+          {searchNote(d) ? <Text style={styles.onFelt}>{searchNote(d)}</Text> : null}
+          <Text style={styles.tinyLight} testID="decision-timing">
+            {d.engine.startsWith('enginev3') ? 'V3' : 'V2'} · karar {d.ms.toFixed(d.ms < 10 ? 1 : 0)} ms
+            {advice.screenMs > 0 ? ` · girişten ekrana ${Math.round(advice.screenMs)} ms` : ''}
+          </Text>
+        </>
       ) : null}
-      {searchNote(d) ? <Text style={styles.onFelt}>{searchNote(d)}</Text> : null}
-      <Text style={styles.tinyLight} testID="decision-timing">
-        {d.engine.startsWith('enginev3') ? 'V3' : 'V2'} · karar {d.ms.toFixed(d.ms < 10 ? 1 : 0)} ms
-        {advice.screenMs > 0 ? ` · girişten ekrana ${Math.round(advice.screenMs)} ms` : ''}
-      </Text>
     </View>
   );
 }
@@ -610,6 +628,7 @@ const styles = StyleSheet.create({
   decision: { backgroundColor: colors.felt },
   decisionLabel: { color: colors.gold, fontWeight: '800', fontSize: 12, letterSpacing: 1 },
   decisionText: { color: '#fff', fontSize: 26, fontWeight: '800', flexShrink: 1 },
+  large: { fontSize: 34 },
   reason: { color: '#E8F2ED', fontSize: 15 },
   muted: { color: colors.muted, fontSize: 13 },
   onFelt: { color: '#CFE3DA', fontSize: 13 },

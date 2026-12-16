@@ -4,16 +4,12 @@
 
 import { Directory, File, Paths } from 'expo-file-system';
 
-import type { EngineMode } from '../engine';
 import type { Session } from '../model/session';
 import type { Zones } from '../vision/zones';
 
-export interface Settings {
-  mode: EngineMode;
-  sound: boolean;
-}
+import { DEFAULT_SETTINGS, type Settings, mergeSettings } from '../model/settings';
 
-export const DEFAULT_SETTINGS: Settings = { mode: 'v2', sound: true };
+export { DEFAULT_SETTINGS, type Settings };
 
 function gamesDir(): Directory {
   const dir = new Directory(Paths.document, 'oyunlar');
@@ -60,7 +56,7 @@ export function loadSettings(): Settings {
   try {
     const f = settingsFile();
     if (!f.exists) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(f.textSync()) as Partial<Settings>) };
+    return mergeSettings(JSON.parse(f.textSync()));
   } catch {
     return DEFAULT_SETTINGS;
   }
