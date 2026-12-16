@@ -3,7 +3,7 @@
     python -m vision.perception.appassets
 
 Yazdıkları:
-- ``models/``: INT8 TFLite dedektör ve sınıflandırıcı.
+- ``models/``: TFLite dedektör ve sınıflandırıcı (türev: ``export.DET_VARIANT``/``CLS_VARIANT``).
 - ``samples/crops`` ve ``labels.json``: test bölmesinden, ayrılan setlerden eşit sayıda kırpıntı ve
   beklenen başlık indeksleri. Cihazdaki ön işlemenin Python'la eşliğini denetler.
 - ``samples/scene.jpg`` ve ``scene.json``: ayrılmış koşulda (okey-tasi-svg, sarı ampul) bir ıstaka

@@ -86,9 +86,9 @@ python -m vision.perception.classifier eval               # test alt grupları, 
 python -m vision.perception.detector train                # YOLO11n (tas, el) -> data/models/detector.pt
 python -m vision.perception.detector eval
 python -m vision.perception.pipeline rack                 # ıstaka okuma: tek kare ve 5 karelik oylama
-python -m vision.perception.export classifier             # ONNX -> TFLite INT8 (onnx2tf)
-python -m vision.perception.export detector               # Ultralytics -> TFLite INT8
-python -m vision.perception.export eval                   # INT8 doğruluğu, masaüstü gecikmesi
+python -m vision.perception.export classifier             # ONNX -> TFLite (onnx2tf), float16 türevi
+python -m vision.perception.export detector               # Ultralytics -> ONNX -> TFLite, dinamik aralık
+python -m vision.perception.export eval                   # TFLite doğruluğu, masaüstü gecikmesi
 python -m vision.perception.pipeline rack --backend tflite
 python -m vision.perception.appassets                     # modelleri uygulamanın ölçüm ekranına koy
 ```
@@ -108,5 +108,5 @@ Ultralytics AGPL-3.0 lisanslıdır (ADR 0010).
 | `perception/detector.py` | YOLO11n eğitimi ve test alt gruplarında ölçüm |
 | `perception/rackeval.py` | IoU eşleme, ıstaka doğruluğu, zamansal oylama |
 | `perception/pipeline.py` | Dedektör, kesim ve sınıflandırıcı hattı; ayrılmış koşullarda ıstaka ölçümü |
-| `perception/export.py` | TFLite INT8 dışa aktarımı, INT8 doğruluğu, gecikme |
+| `perception/export.py` | TFLite dışa aktarımı (türevler `CLS_VARIANT`, `DET_VARIANT`), doğruluk, gecikme |
 | `perception/appassets.py` | Uygulama ölçüm ekranının modelleri ve örnekleri |

@@ -13,7 +13,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Faz 9 algı ölçümü (ADR 0010): INT8 TFLite dedektör + sınıflandırıcıyı cihazda koşturur.
+ * Faz 9 algı ölçümü (ADR 0010): TFLite dedektör + sınıflandırıcıyı cihazda koşturur.
  *
  * Ön işleme Python'daki vision/perception/{normalize,classifier}.py ile birebir aynıdır:
  * taş zemininden beyaz dengesi, OpenCV INTER_AREA ile 64×96'ya küçültme, ImageNet normalizasyonu.
@@ -45,8 +45,8 @@ class OkeyVisionModule : Module() {
 
   private fun benchmark(runs: Int, threads: Int): Map<String, Any> {
     val opts = Interpreter.Options().setNumThreads(threads).setUseXNNPACK(true)
-    val det = Interpreter(loadModel("detector_int8.tflite"), opts)
-    val cls = Interpreter(loadModel("classifier_int8.tflite"), opts)
+    val det = Interpreter(loadModel("detector.tflite"), opts)
+    val cls = Interpreter(loadModel("classifier.tflite"), opts)
     try {
       val tiles = Classifier(cls)
       val detector = Detector(det)
@@ -181,43 +181,77 @@ class Image(val w: Int, val h: Int, val px: FloatArray) {
 
 /** OpenCV INTER_AREA ile aynı: küçültmede kesirli kutu ortalaması, büyütmede çift doğrusal. */
 object Resize {
-  private fun weights(src: Int, dst: Int): Array<List<Pair<Int, Float>>> {
+  /** Hedef d için kaynak dokunuşları: idx/w[start[d] until start[d+1]] (ilkel diziler, kutulama yok). */
+  private class Taps(val start: IntArray, val idx: IntArray, val w: FloatArray)
+
+  private fun taps(src: Int, dst: Int, linear: Boolean): Taps {
     val scale = src.toDouble() / dst
-    return Array(dst) { d ->
-      if (scale <= 1.0) {
+    val start = IntArray(dst + 1)
+    val idx = ArrayList<Int>(dst * 2)
+    val wt = ArrayList<Float>(dst * 2)
+    for (d in 0 until dst) {
+      start[d] = idx.size
+      if (linear || scale <= 1.0) {
         val fx = (d + 0.5) * scale - 0.5
         val i0 = Math.floor(fx).toInt()
         val t = (fx - i0).toFloat()
-        listOf(i0.coerceIn(0, src - 1) to (1 - t), (i0 + 1).coerceIn(0, src - 1) to t)
+        idx.add(i0.coerceIn(0, src - 1)); wt.add(1 - t)
+        idx.add((i0 + 1).coerceIn(0, src - 1)); wt.add(t)
       } else {
         val a = d * scale
         val b = (d + 1) * scale
-        val list = ArrayList<Pair<Int, Float>>()
         var s = Math.floor(a).toInt()
         while (s < b && s < src) {
           val overlap = minOf(b, s + 1.0) - maxOf(a, s.toDouble())
-          if (overlap > 1e-9) list.add(s to (overlap / scale).toFloat())
+          if (overlap > 1e-9) { idx.add(s); wt.add((overlap / scale).toFloat()) }
           s++
         }
-        list
       }
     }
+    start[dst] = idx.size
+    return Taps(start, idx.toIntArray(), wt.toFloatArray())
   }
 
-  fun area(img: Image, dw: Int, dh: Int): Image {
-    val wx = weights(img.w, dw)
-    val wy = weights(img.h, dh)
+  /** OpenCV INTER_AREA (küçültmede alan ortalaması, büyütmede çift doğrusal). */
+  fun area(img: Image, dw: Int, dh: Int): Image = resize(img, dw, dh, linear = false)
+
+  /** OpenCV INTER_LINEAR (her ölçekte yarım piksel merkezli çift doğrusal); Ultralytics letterbox. */
+  fun linear(img: Image, dw: Int, dh: Int): Image = resize(img, dw, dh, linear = true)
+
+  private fun resize(img: Image, dw: Int, dh: Int, linear: Boolean): Image {
+    val tx = taps(img.w, dw, linear)
+    val ty = taps(img.h, dh, linear)
+    val src = img.px
     val tmp = FloatArray(img.h * dw * 3)
-    for (y in 0 until img.h) for (x in 0 until dw) for (c in 0 until 3) {
-      var acc = 0f
-      for ((s, k) in wx[x]) acc += img.px[(y * img.w + s) * 3 + c] * k
-      tmp[(y * dw + x) * 3 + c] = acc
+    for (y in 0 until img.h) {
+      val row = y * img.w
+      for (x in 0 until dw) {
+        var a0 = 0f; var a1 = 0f; var a2 = 0f
+        for (t in tx.start[x] until tx.start[x + 1]) {
+          val i = (row + tx.idx[t]) * 3
+          val k = tx.w[t]
+          a0 += src[i] * k; a1 += src[i + 1] * k; a2 += src[i + 2] * k
+        }
+        val o = (y * dw + x) * 3
+        tmp[o] = a0; tmp[o + 1] = a1; tmp[o + 2] = a2
+      }
     }
     val out = FloatArray(dw * dh * 3)
-    for (y in 0 until dh) for (x in 0 until dw) for (c in 0 until 3) {
-      var acc = 0f
-      for ((s, k) in wy[y]) acc += tmp[(s * dw + x) * 3 + c] * k
-      out[(y * dw + x) * 3 + c] = Math.round(acc).coerceIn(0, 255).toFloat() // uint8'e yuvarla
+    for (y in 0 until dh) {
+      val t0 = ty.start[y]
+      val t1 = ty.start[y + 1]
+      for (x in 0 until dw) {
+        var a0 = 0f; var a1 = 0f; var a2 = 0f
+        for (t in t0 until t1) {
+          val i = (ty.idx[t] * dw + x) * 3
+          val k = ty.w[t]
+          a0 += tmp[i] * k; a1 += tmp[i + 1] * k; a2 += tmp[i + 2] * k
+        }
+        val o = (y * dw + x) * 3
+        out[o] = Math.round(a0).coerceIn(0, 255).toFloat() // uint8'e yuvarla
+        out[o + 1] = Math.round(a1).coerceIn(0, 255).toFloat()
+        out[o + 2] = Math.round(a2).coerceIn(0, 255).toFloat()
+      }
     }
     return Image(dw, dh, out)
   }
@@ -276,19 +310,20 @@ class Classifier(private val it: Interpreter) {
   private val outs: Array<Array<FloatArray>>
 
   init {
-    val heads = listOf("sayi", "renk", "yon")
-    val byName = (0 until it.outputTensorCount).associateBy { i -> it.getOutputTensor(i).name() }
-    outIdx = IntArray(3) { k -> byName.entries.first { e -> e.key.endsWith(heads[k]) }.value }
+    // Başlıklar boyutla eşlenir: sayı 14, renk 4, yön 2. onnx2tf çıktı adlarını güvenilir
+    // biçimde korumuyor (Python tarafında export.head_outputs ile aynı kural).
+    val sizes = intArrayOf(14, 4, 2)
+    val bySize = (0 until it.outputTensorCount).associateBy { i -> it.getOutputTensor(i).shape().last() }
+    outIdx = IntArray(3) { k -> bySize.getValue(sizes[k]) }
     outs = Array(3) { k -> arrayOf(FloatArray(it.getOutputTensor(outIdx[k]).shape().last())) }
   }
 
   fun prepare(crop: Image): ByteBuffer {
     val img = Resize.area(WhiteBalance.apply(crop), w, h)
-    val buf = ByteBuffer.allocateDirect(w * h * 3 * 4).order(ByteOrder.nativeOrder())
-    for (i in 0 until w * h) for (c in 0 until 3) {
-      buf.putFloat((img.px[i * 3 + c] / 255f - mean[c]) / std[c])
-    }
-    buf.rewind()
+    val arr = FloatArray(w * h * 3)
+    for (i in arr.indices) arr[i] = (img.px[i] / 255f - mean[i % 3]) / std[i % 3]
+    val buf = ByteBuffer.allocateDirect(arr.size * 4).order(ByteOrder.nativeOrder())
+    buf.asFloatBuffer().put(arr)
     return buf
   }
 
@@ -307,8 +342,10 @@ data class Box(val x: Float, val y: Float, val w: Float, val h: Float, val score
 /** Ultralytics YOLO TFLite: giriş [1,640,640,3] (0..1), çıkış [1, 4+nc, N] (merkez xywh). */
 class Detector(private val it: Interpreter) {
   private val size = it.getInputTensor(0).shape()[1]
-  private val outShape = it.getOutputTensor(0).shape()
-  private val out = Array(1) { Array(outShape[1]) { FloatArray(outShape[2]) } }
+  // Çıktılar: ayrı "boxes" [1, 4, N] (0–1) ve "scores" [1, nc, N] ya da tek birleşik [1, 4+nc, N];
+  // sıra ve [1, N, k] devriği fark etmez (Python export.stack_outputs ile aynı kural).
+  private val shapes = (0 until it.outputTensorCount).map { i -> it.getOutputTensor(i).shape() }
+  private val outs = shapes.map { sh -> Array(1) { Array(sh[1]) { FloatArray(sh[2]) } } }
   private var scale = 1f
   private var padX = 0f
   private var padY = 0f
@@ -318,33 +355,42 @@ class Detector(private val it: Interpreter) {
     scale = minOf(size.toFloat() / img.w, size.toFloat() / img.h)
     val nw = Math.round(img.w * scale)
     val nh = Math.round(img.h * scale)
-    padX = (size - nw) / 2f
-    padY = (size - nh) / 2f
-    val small = Resize.area(img, nw, nh)
-    val buf = ByteBuffer.allocateDirect(size * size * 3 * 4).order(ByteOrder.nativeOrder())
-    val ox = Math.round(padX - 0.1f)
-    val oy = Math.round(padY - 0.1f)
-    for (y in 0 until size) for (x in 0 until size) {
-      val sx = x - ox
-      val sy = y - oy
-      if (sx in 0 until nw && sy in 0 until nh) {
-        val i = (sy * nw + sx) * 3
-        for (c in 0 until 3) buf.putFloat(small.px[i + c] / 255f)
-      } else {
-        for (c in 0 until 3) buf.putFloat(114f / 255f)
-      }
+    // Python export.letterbox ile aynı: tam sayı kaydırma, INTER_LINEAR küçültme.
+    val ox = Math.round((size - nw) / 2f - 0.1f)
+    val oy = Math.round((size - nh) / 2f - 0.1f)
+    padX = ox.toFloat()
+    padY = oy.toFloat()
+    val small = Resize.linear(img, nw, nh)
+    val arr = FloatArray(size * size * 3)
+    arr.fill(114f / 255f)
+    for (sy in 0 until nh) {
+      val dst = ((sy + oy) * size + ox) * 3
+      val src = sy * nw * 3
+      for (k in 0 until nw * 3) arr[dst + k] = small.px[src + k] / 255f
     }
-    buf.rewind()
+    val buf = ByteBuffer.allocateDirect(arr.size * 4).order(ByteOrder.nativeOrder())
+    buf.asFloatBuffer().put(arr)
     return buf
   }
 
   fun run(x: ByteBuffer) {
-    it.run(x, out)
+    val map = HashMap<Int, Any>()
+    outs.forEachIndexed { i, o -> map[i] = o }
+    it.runForMultipleInputsOutputs(arrayOf(x), map)
+  }
+
+  /** Çıktıları [4+nc][N] satırlarına çevirir: kutular önce. */
+  private fun rows(): Array<FloatArray> {
+    val parts = outs.map { o ->
+      val a = o[0]
+      if (a.size > a[0].size) Array(a[0].size) { k -> FloatArray(a.size) { j -> a[j][k] } } else a
+    }
+    return if (parts.size == 1) parts[0] else parts.sortedBy { p -> if (p.size == 4) 0 else 1 }.flatMap { it.toList() }.toTypedArray()
   }
 
   fun detect(img: Image, conf: Float = 0.4f, iou: Float = 0.7f): List<Box> {
     run(prepare(img))
-    val o = out[0]
+    val o = rows()
     val n = o[0].size
     val nc = o.size - 4
     val norm = (0 until minOf(n, 200)).all { j -> o[2][j] <= 2f }

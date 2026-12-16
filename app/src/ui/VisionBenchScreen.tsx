@@ -1,5 +1,5 @@
 // Faz 9: algı modellerinin cihazda ölçümü (docs/kararlar/0010-faz9-algi-modelleri.md).
-// INT8 TFLite dedektör + sınıflandırıcı; örnek kırpıntılarda doğruluk eşliği, örnek sahnede taş sayısı.
+// TFLite dedektör + sınıflandırıcı; örnek kırpıntılarda doğruluk eşliği, örnek sahnede taş sayısı.
 
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -36,7 +36,7 @@ export function VisionBenchScreen({ onBack }: Props) {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Text style={styles.title}>Algı ölçümü</Text>
       <Text style={styles.hint}>
-        Dedektör (YOLO11n, 640 px) ve taş sınıflandırıcı (MobileNetV3, 15 taş), INT8 TFLite. Hedef: kare başına
+        Dedektör (YOLO11n, 640 px) ve taş sınıflandırıcı (MobileNetV3, 15 taş), TFLite. Hedef: kare başına
         ≤ {BUDGET_MS} ms.
       </Text>
       <Button title="Ölç: 1 iş parçacığı" kind="primary" disabled={busy} onPress={() => run(1)} testID="bench-1" />

@@ -12,6 +12,7 @@ Faz 9 taşları telefonda hızlı ve neredeyse hatasız tanımayı ister. Planı
   - Renk için kırpıntı, taşın kendi zemininden beyaz dengesine normalize edilir.
 - **Güven kalibrasyonu:** sıcaklık ölçekleme.
 - **Dışa aktarım:** INT8 TFLite (Android), CoreML (iOS). Niceleme sonrası doğruluk kaybı ölçülür.
+  (Uygulanan: bölüm 5; tam INT8 yerine float16 ve dinamik aralık.)
 - **Cihaz testi** ve **hata analizi**.
 
 Kabul kriterleri:
@@ -98,21 +99,49 @@ Ultralytics yalnız şu durumlarda ağa çıkar:
   - Zamansal oylamada aynı ıstaka farklı ışık, perspektif ve gürültüyle 5 kare üretilir. Taş
     başına çoğunluk oyu alınır.
   - El ıstakayı örttüğünde okuma zaten beklenmez; bu sahneler dışarıda tutulur.
-- **Gecikme:** önce masaüstünde TFLite INT8 ile tek iş parçacığında ölçülür, sonra uygulamadaki
+- **Gecikme:** önce masaüstünde TFLite ile 1 ve 4 iş parçacığında ölçülür, sonra uygulamadaki
   ölçüm ekranıyla emülatörde.
 
-### 5. Dedektörün TFLite'a dönüşümü ONNX üzerinden
+### 5. TFLite'a dönüşüm ve niceleme türevi
 
-Ultralytics 8.4'ün kendi TFLite dışa aktarımı yalnız Linux ve macOS'ta çalışıyor ("LiteRT export
-only supported on Linux x86 and macOS"). Bu yüzden yol şu:
-1. Ultralytics modeli ONNX'e aktarır (Windows'ta çalışır).
-2. onnx2tf ONNX'i INT8 TFLite'a çevirir. Niceleme kalibrasyonu için eğitim bölmesinden 200 görüntü
-   letterbox edilip kullanılır.
+**Yol.** Ultralytics 8.4'ün kendi TFLite dışa aktarımı yalnız Linux ve macOS'ta çalışıyor ("LiteRT
+export only supported on Linux x86 and macOS"). Bu yüzden iki model de ONNX üzerinden gider:
+1. PyTorch / Ultralytics modeli ONNX'e aktarılır.
+2. onnx2tf ONNX'i TFLite'a çevirir. Kalibrasyon: sınıflandırıcıda eğitim bölmesinden 400 kırpıntı,
+   dedektörde 200 letterbox görüntü.
 
-Bu dosyayı Ultralytics'in kendi çalıştırıcısı doğru çözemez. Bu yüzden `export.py` içinde ayrı bir
-çalıştırıcı (`TfliteDetector`) var: letterbox, model, kutu çözme ve sınıf başına NMS. Bu adımlar
-telefondaki Kotlin `Detector` sınıfıyla birebir aynıdır. Masaüstündeki INT8 ölçümü böylece
-telefonun yapacağı hesabı ölçer.
+onnx2tf iki yerde ağa çıkmaya çalışıyor; ikisi de kapatıldı:
+- Sabit batch'li görüntü girişinde çıktı denetimi için GitHub'dan örnek veri indirir. `export.py`
+  bu dosyayı kendi kalibrasyon görüntülerinden yazar ve dönüşümü o klasörde çalıştırır.
+- Çıktı adlarını kopyalamak için `flatc` ve ağdan şema ister. Kullanılmıyor; çıktılar adla değil
+  boyutla eşlenir (sayı 14, renk 4, yön 2). Python ve Kotlin aynı kuralı izler.
+
+**Dedektör grafiği iki yerde değiştirilir.** Son `Concat(kutular, skorlar)` düğümü kaldırılır:
+kutular 640'a bölünerek `boxes`, skorlar `scores` olarak ayrı çıkar. TFLite'ta birleştirilen
+tensörler tek niceleme ölçeğini paylaşır; kutular (0–640) yüzünden ölçek ~2,5 olur ve bütün
+skorlar INT8'de 0'a yuvarlanır.
+
+**Sınıflandırıcıda ölü SE blokları katlanır.** MobileNetV3'ün iki sıkıştır-uyar bloğunun
+(`features.1`, `features.4`) ilk katmanı ReLU sonrası her girdide sıfırdır. INT8 niceleyici bu
+tensöre ~1e-8 ölçek verir ve XNNPACK modeli açmaz. Bloklar verdikleri sabit katsayıyla değiştirilir;
+val ve test bölmelerindeki 12.564 kırpıntıda logit farkı 0'dır.
+
+**Türev seçimi (ölçülerek).** Tam INT8 iki modelde de kullanılamaz: ilk evrişimin çıktısı
+yaklaşık ±100 aralığına yayılır ve tek tensör ölçeği küçük aktivasyonları siler.
+
+| Model | Türev | Doğruluk (test) |
+|---|---|---|
+| Sınıflandırıcı | tam INT8 | taş %21,2 |
+| Sınıflandırıcı | **float16** | taş %99,25 (torch ile aynı) |
+| Dedektör | tam INT8 | kesinlik ~0,45, duyarlılık ~0,86 |
+| Dedektör | **dinamik aralık** (INT8 ağırlık) | kesinlik ~0,99, duyarlılık torch ile aynı |
+
+Seçilenler `export.CLS_VARIANT` ve `export.DET_VARIANT` sabitlerindedir. Tam INT8 için
+nicelemeye duyarlı eğitim (QAT) gerekir; ertelendi.
+
+**Telefonla eşlik.** `export.py` içindeki `TfliteDetector` telefondaki Kotlin `Detector` ile aynı
+adımları izler: letterbox (INTER_LINEAR, tam sayı kaydırma, 114 gri), model, kutu çözme, sınıf
+başına NMS. Masaüstündeki TFLite ölçümü böylece telefonun yapacağı hesabı ölçer.
 
 ### 6. Ertelenenler
 

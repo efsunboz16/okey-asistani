@@ -75,3 +75,65 @@ def test_yolo_labels_reads_pixel_boxes(tmp_path):
     assert [b.cls for b in boxes] == ["tas", "el"]
     assert boxes[0].bbox == pytest.approx((90, 40, 20, 20))
     assert boxes[1].bbox == pytest.approx((0, 0, 100, 50))
+
+
+def test_fold_dead_se_replaces_only_dead_blocks_and_keeps_outputs():
+    import torch
+    from torchvision.ops.misc import SqueezeExcitation
+
+    torch.manual_seed(0)
+    dead, live = SqueezeExcitation(8, 4), SqueezeExcitation(8, 4)
+    with torch.no_grad():
+        dead.fc1.weight.fill_(-1.0)  # pozitif girdide ReLU hep sıfır: blok sabit katsayı verir
+        dead.fc1.bias.fill_(-1.0)
+    model = torch.nn.Sequential(dead, live).eval()
+    x = torch.rand(16, 8, 5, 4)
+    with torch.no_grad():
+        before = model(x)
+    assert export.fold_dead_se(model, x) == ["0"]
+    assert not isinstance(model[0], SqueezeExcitation) and isinstance(model[1], SqueezeExcitation)
+    with torch.no_grad():
+        assert torch.allclose(model(x), before, atol=1e-6)
+
+
+def test_head_outputs_are_matched_by_size_not_name():
+    details = [
+        {"name": "PartitionedCall:1", "index": 7, "shape": np.array([1, 4])},
+        {"name": "PartitionedCall:0", "index": 5, "shape": np.array([1, 14])},
+        {"name": "PartitionedCall:2", "index": 9, "shape": np.array([1, 2])},
+    ]
+    assert export.head_outputs(details) == [5, 7, 9]  # sayı (14), renk (4), yön (2)
+
+
+def test_split_outputs_separates_normalised_boxes_from_scores(tmp_path):
+    onnx = pytest.importorskip("onnx")
+    ort = pytest.importorskip("onnxruntime")
+    from onnx import TensorProto, helper
+
+    a = helper.make_tensor_value_info("kutu", TensorProto.FLOAT, [1, 4, 3])
+    b = helper.make_tensor_value_info("skor", TensorProto.FLOAT, [1, 2, 3])
+    y = helper.make_tensor_value_info("output0", TensorProto.FLOAT, [1, 6, 3])
+    node = helper.make_node("Concat", ["kutu", "skor"], ["output0"], axis=1)
+    graph = helper.make_graph([node], "g", [a, b], [y])
+    path = tmp_path / "m.onnx"
+    onnx.save(helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)]), path)
+
+    export.split_outputs(path, size=640)
+
+    sess = ort.InferenceSession(str(path))
+    assert [o.name for o in sess.get_outputs()] == ["boxes", "scores"]
+    boxes, scores = sess.run(
+        None,
+        {"kutu": np.full((1, 4, 3), 320, np.float32), "skor": np.full((1, 2, 3), 0.7, np.float32)},
+    )
+    assert np.allclose(boxes, 0.5) and np.allclose(scores, 0.7)
+
+
+def test_stack_outputs_puts_boxes_first_whatever_the_order():
+    n = 8  # gerçekte N = 8400; satır sayısından (4+nc) her zaman büyük
+    boxes = np.arange(4 * n, dtype=np.float32).reshape(1, 4, n)
+    scores = np.full((1, 2, n), 0.5, np.float32)
+    want = np.concatenate([boxes[0], scores[0]])
+    assert np.array_equal(export.stack_outputs([scores, boxes]), want)
+    assert np.array_equal(export.stack_outputs([boxes.transpose(0, 2, 1), scores]), want)
+    assert np.array_equal(export.stack_outputs([want[None]]), want)  # tek birleşik çıktı

@@ -26,8 +26,14 @@ from vision.perception import classifier
 
 MODELS = DATA / "models"
 CLS_ONNX = MODELS / "classifier.onnx"
-CLS_TFLITE = MODELS / "classifier_int8.tflite"
-DET_TFLITE = MODELS / "detector_int8.tflite"
+CLS_TFLITE = MODELS / "classifier.tflite"
+DET_TFLITE = MODELS / "detector.tflite"
+# Uygulamaya giden niceleme türevleri (onnx2tf dosya adı son ekleri), ölçerek seçildi (ADR 0010):
+# tam INT8 iki modelde de çöküyor (ilk katmanlardaki geniş aktivasyon aralığı): sınıflandırıcı
+# %21 doğruluk, dedektör kesinlik ~0,45. Sınıflandırıcıda float16, dedektörde dinamik aralık
+# (INT8 ağırlık, çalışma anında nicelenen aktivasyon) torch ile aynı doğrulukta.
+CLS_VARIANT = "float16"
+DET_VARIANT = "dynamic_range_quant"
 CALIB = 400
 
 
@@ -72,18 +78,68 @@ def _offline_sample(work: Path, images: np.ndarray) -> None:
     )
 
 
+def fold_dead_se(model, x) -> list[str]:
+    """``x`` üzerinde ilk katmanı (ReLU sonrası) hep sıfır veren sıkıştır-uyar bloklarını sabit
+    kanal katsayısıyla değiştirir; değiştirilen modül adlarını döndürür.
+
+    Ölü blok her girdiye ``hardsigmoid(fc2.bias)`` uygular. INT8 niceleyici bu hep-sıfır ara
+    çıktıya ~1e-8 ölçek verir; XNNPACK bu ölçek oranını reddeder (> 256) ve model telefonda
+    hızlandırıcıyla açılmaz. Sabit çarpan aynı sonucu verir ve sorunlu tensörü kaldırır.
+    """
+    import torch
+    from torchvision.ops.misc import SqueezeExcitation
+
+    class ConstScale(torch.nn.Module):
+        def __init__(self, scale: torch.Tensor) -> None:
+            super().__init__()
+            self.register_buffer("scale", scale.reshape(1, -1, 1, 1))
+
+        def forward(self, t):
+            return t * self.scale
+
+    peaks: dict[str, float] = {}
+    hooks = []
+    for name, m in model.named_modules():
+        if isinstance(m, SqueezeExcitation):
+            hooks.append(
+                m.activation.register_forward_hook(
+                    lambda _m, _i, o, name=name: peaks.__setitem__(
+                        name, max(peaks.get(name, 0.0), float(o.max()))
+                    )
+                )
+            )
+    with torch.no_grad():
+        model(x)
+    for h in hooks:
+        h.remove()
+    dead = [n for n, v in peaks.items() if v <= 0.0]
+    for name in dead:
+        se = model.get_submodule(name)
+        with torch.no_grad():
+            scale = se.scale_activation(se.fc2.bias.detach().clone())
+        parent, _, child = name.rpartition(".")
+        setattr(model.get_submodule(parent) if parent else model, child, ConstScale(scale))
+    return dead
+
+
 def classifier_tflite() -> Path:
     import contextlib
 
     import onnx2tf
+    import torch
 
-    model, _ = classifier.load_model()
+    model, _ = classifier.load_model(device="cpu")
+    crops = _calibration_crops()
+    folded = fold_dead_se(
+        model, torch.from_numpy(np.stack([classifier.preprocess(c) for c in crops]))
+    )
+    print("sabit katsayıya çevrilen ölü SE blokları:", folded)
     onnx_path = classifier_onnx(model)
     work = MODELS / "classifier_tf"
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     calib = work / "calib.npy"
-    images = calibration_array(_calibration_crops())
+    images = calibration_array(crops)
     np.save(calib, images)
     _offline_sample(work, images)
     with contextlib.chdir(work):
@@ -91,7 +147,6 @@ def classifier_tflite() -> Path:
             input_onnx_file_path=str(onnx_path),
             output_folder_path=str(work),
             output_integer_quantized_tflite=True,
-            copy_onnx_input_output_names_to_tflite=True,
             custom_input_op_name_np_data_path=[
                 [
                     "image",
@@ -102,7 +157,7 @@ def classifier_tflite() -> Path:
             ],
             non_verbose=True,
         )
-    shutil.copy(work / "classifier_integer_quant.tflite", CLS_TFLITE)
+    shutil.copy(work / f"classifier_{CLS_VARIANT}.tflite", CLS_TFLITE)
     shutil.copy(work / "classifier_float32.tflite", MODELS / "classifier_float32.tflite")
     return CLS_TFLITE
 
@@ -199,6 +254,41 @@ def _detector_calibration(n: int = 200) -> np.ndarray:
     )
 
 
+def split_outputs(path: Path, size: int) -> None:
+    """ONNX dedektörün son ``Concat(kutular, skorlar)`` düğümünü kaldırır (yerinde): iki çıktı
+    ``boxes`` [1, 4, N] (``size`` ile bölünmüş, 0–1) ve ``scores`` [1, nc, N].
+
+    TFLite'ta Concat girişleri tek niceleme ölçeğini paylaşır: kutular (0–640) yüzünden ölçek
+    ~2,5 olur ve bütün skorlar INT8'de 0'a yuvarlanır. Ayrı çıktılar ayrı ölçek alır.
+    """
+    import onnx
+    from onnx import TensorProto, helper, numpy_helper
+
+    model = onnx.load(path)
+    g = model.graph
+    out = g.output[0]
+    concat = next(n for n in g.node if out.name in n.output)
+    if concat.op_type != "Concat" or len(concat.input) != 2:
+        raise ValueError(f"beklenmeyen son düğüm: {concat.op_type}")
+    box_in, score_in = concat.input
+    g.node.remove(concat)
+    g.initializer.append(numpy_helper.from_array(np.array(size, np.float32), "kutu_boleni"))
+    g.node.append(helper.make_node("Div", [box_in, "kutu_boleni"], ["boxes"]))
+    g.node.append(helper.make_node("Identity", [score_in], ["scores"]))
+    dims = [d.dim_value for d in out.type.tensor_type.shape.dim]
+    del g.output[:]
+    g.output.extend(
+        [
+            helper.make_tensor_value_info("boxes", TensorProto.FLOAT, [dims[0], 4, dims[2]]),
+            helper.make_tensor_value_info(
+                "scores", TensorProto.FLOAT, [dims[0], dims[1] - 4, dims[2]]
+            ),
+        ]
+    )
+    onnx.checker.check_model(model)
+    onnx.save(model, path)
+
+
 def detector_tflite() -> Path:
     """Ultralytics -> ONNX (Windows'ta çalışır), sonra onnx2tf ile INT8 TFLite.
 
@@ -220,6 +310,7 @@ def detector_tflite() -> Path:
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     shutil.copy(onnx_path, work / "detector.onnx")
+    split_outputs(work / "detector.onnx", detector.IMGSZ)
     calib = work / "calib.npy"
     images = _detector_calibration()
     np.save(calib, images)
@@ -239,9 +330,24 @@ def detector_tflite() -> Path:
             ],
             non_verbose=True,
         )
-    shutil.copy(work / "detector_integer_quant.tflite", DET_TFLITE)
+    shutil.copy(work / f"detector_{DET_VARIANT}.tflite", DET_TFLITE)
     shutil.copy(work / "detector_float32.tflite", MODELS / "detector_float32.tflite")
     return DET_TFLITE
+
+
+def stack_outputs(outputs: list[np.ndarray]) -> np.ndarray:
+    """Dedektör çıktılarını [4+nc, N] biçiminde birleştirir: ayrı ``boxes`` [1, 4, N] ve
+    ``scores`` [1, nc, N] (sıra ve [1, N, k] devriği fark etmez) ya da tek birleşik çıktı."""
+    arrs = []
+    for o in outputs:
+        a = o[0]
+        if a.shape[0] > a.shape[1]:  # [N, k] -> [k, N]
+            a = a.T
+        arrs.append(a)
+    if len(arrs) == 1:
+        return arrs[0]
+    arrs.sort(key=lambda a: a.shape[0] != 4)  # kutular önce
+    return np.concatenate(arrs)
 
 
 class TfliteDetector:
@@ -253,17 +359,27 @@ class TfliteDetector:
         self.it = Interpreter(model_path=str(path), num_threads=threads)
         self.it.allocate_tensors()
         self.inp = self.it.get_input_details()[0]
-        self.out = self.it.get_output_details()[0]
+        self.outs = [d["index"] for d in self.it.get_output_details()]
         self.size = int(self.inp["shape"][1])
 
     def detect(self, img: np.ndarray, conf: float = 0.4):
         x, scale, px, py = letterbox(img, self.size)
         self.it.set_tensor(self.inp["index"], (x.astype(np.float32) / 255.0)[None])
         self.it.invoke()
-        y = self.it.get_tensor(self.out["index"])[0]
-        if y.shape[0] > y.shape[1]:  # [N, 4+nc] biçimi
-            y = y.T
+        y = stack_outputs([self.it.get_tensor(i) for i in self.outs])
         return decode(y, scale, (px, py), conf, size=self.size)
+
+
+def head_outputs(details: list[dict]) -> list[int]:
+    """Çıktı tensör indeksleri sayı, renk, yön sırasıyla; başlık boyutuna göre (14, 4, 2).
+
+    onnx2tf çıktı adlarını yalnız ``flatc`` kuruluysa ve şema ağdan indirilebiliyorsa kopyalıyor;
+    adlar güvenilmez. Boyutlar tekil olduğundan eşleme kesin (telefondaki Kotlin kodu da aynı).
+    """
+    from vision.schema import HEADS
+
+    by_size = {int(d["shape"][-1]): d["index"] for d in details}
+    return [by_size[len(HEADS[h])] for h in classifier.HEAD_NAMES]
 
 
 class TfliteClassifier:
@@ -273,10 +389,7 @@ class TfliteClassifier:
         self.it = Interpreter(model_path=str(path), num_threads=threads)
         self.it.allocate_tensors()
         self.inp = self.it.get_input_details()[0]["index"]
-        by_name = {d["name"]: d["index"] for d in self.it.get_output_details()}
-        self.out = [
-            next(i for n, i in by_name.items() if n.endswith(h)) for h in classifier.HEAD_NAMES
-        ]
+        self.out = head_outputs(self.it.get_output_details())
 
     def logits(self, crop: np.ndarray) -> list[np.ndarray]:
         x = (classifier.prepare(crop).astype(np.float32) / 255.0 - classifier.MEAN) / classifier.STD
@@ -307,13 +420,13 @@ def tflite_backend(threads: int = 4):
     return detect, classify
 
 
-def eval_classifier_int8(split: str = "test") -> dict:
-    """INT8 TFLite ile test kırpıntılarında taş doğruluğu, torch modeliyle karşılaştırmalı."""
+def eval_classifier_tflite(split: str = "test", path: Path = CLS_TFLITE) -> dict:
+    """TFLite sınıflandırıcıyla (varsayılan INT8) test kırpıntılarında taş doğruluğu."""
     import torch
     from PIL import Image
 
     rows = [r for r in classifier.load_rows() if r["split"] == split]
-    cls = TfliteClassifier(threads=4)
+    cls = TfliteClassifier(path, threads=4)
     heads = [[], [], []]
     for r in rows:
         lg = cls.logits(np.asarray(Image.open(DATA / "crops" / r["path"]).convert("RGB")))
@@ -348,27 +461,28 @@ def yolo_labels(image: Path, w: int, h: int) -> list:
     return boxes
 
 
-def eval_detector_int8() -> dict:
-    """INT8 TFLite dedektörü (telefondaki adımlarla) ve torch modeli: test alt gruplarında taş
-    sınıfı için IoU ≥ 0,5 kesinlik ve duyarlılık."""
+def eval_detector_tflite(path: Path = DET_TFLITE, with_torch: bool = True) -> dict:
+    """TFLite dedektörü (telefondaki adımlarla) ve isteğe bağlı torch modeli: test alt
+    gruplarında taş sınıfı için IoU ≥ 0,5 kesinlik ve duyarlılık."""
     from PIL import Image
 
     from vision.perception import detector, pipeline, rackeval
 
-    torch_detect, _ = pipeline.torch_backend("cpu")
-    det = TfliteDetector(threads=4)
+    torch_detect = pipeline.torch_backend("cpu")[0] if with_torch else None
+    det = TfliteDetector(path, threads=4)
     subsets = sorted(detector.YOLO_ROOT.glob("test-*.txt"))
     out = {}
     for sub in subsets:
         paths = [Path(p) for p in sub.read_text(encoding="utf-8").split()]
-        counts = {"int8": [0, 0, 0], "torch": [0, 0, 0]}  # eşleşen, gerçek, tahmin
+        counts = {
+            k: [0, 0, 0] for k in ("tflite", "torch")[: 1 + with_torch]
+        }  # eşleşen, gerçek, tahmin
         for p in paths:
             img = np.asarray(Image.open(p).convert("RGB"))
             gt = yolo_labels(p, img.shape[1], img.shape[0])
-            preds = {
-                "int8": [b for b, _, c in det.detect(img, pipeline.DET_CONF) if c == 0],
-                "torch": torch_detect([img])[0],
-            }
+            preds = {"tflite": [b for b, _, c in det.detect(img, pipeline.DET_CONF) if c == 0]}
+            if torch_detect is not None:
+                preds["torch"] = torch_detect([img])[0]
             for k, boxes in preds.items():
                 pairs, _, _ = rackeval.match(gt, [(b, None) for b in boxes])
                 n_gt = sum(1 for g in gt if g.cls == "tas")
@@ -384,16 +498,18 @@ def eval_detector_int8() -> dict:
     return out
 
 
-def latency(runs: int = 50, tiles: int = 15) -> dict:
+def latency(
+    runs: int = 50, tiles: int = 15, det_path: Path = DET_TFLITE, cls_path: Path = CLS_TFLITE
+) -> dict:
     """Masaüstü CPU'da tek ve dört iş parçacığıyla: dedektör + ``tiles`` sınıflandırma (ms)."""
     from ai_edge_litert.interpreter import Interpreter
 
     out = {}
     for threads in (1, 4):
-        det = Interpreter(model_path=str(DET_TFLITE), num_threads=threads)
+        det = Interpreter(model_path=str(det_path), num_threads=threads)
         det.allocate_tensors()
         d_in = det.get_input_details()[0]
-        cls = Interpreter(model_path=str(CLS_TFLITE), num_threads=threads)
+        cls = Interpreter(model_path=str(cls_path), num_threads=threads)
         cls.allocate_tensors()
         c_in = cls.get_input_details()[0]
         xd = np.random.default_rng(0).random(d_in["shape"]).astype(d_in["dtype"])
@@ -418,8 +534,8 @@ def latency(runs: int = 50, tiles: int = 15) -> dict:
         }
     out["dedektor_giris"] = [int(v) for v in d_in["shape"]]
     out["boyut_kb"] = {
-        "dedektor": DET_TFLITE.stat().st_size // 1024,
-        "siniflandirici": CLS_TFLITE.stat().st_size // 1024,
+        "dedektor": det_path.stat().st_size // 1024,
+        "siniflandirici": cls_path.stat().st_size // 1024,
     }
     return out
 
@@ -434,8 +550,8 @@ def main(argv: list[str] | None = None) -> None:
         print(detector_tflite())
     else:
         report = {
-            "siniflandirici_int8": eval_classifier_int8(),
-            "dedektor_int8": eval_detector_int8(),
+            "siniflandirici": eval_classifier_tflite(),
+            "dedektor": eval_detector_tflite(),
             "gecikme": latency(),
         }
         (MODELS / "export-eval.json").write_text(
