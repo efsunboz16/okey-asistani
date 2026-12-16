@@ -48,7 +48,7 @@ Taş takımı olmadan sınamak için de video tekrar modu kurulur.
 
 ---
 
-### Görev 1: Görülen taşa kutu
+### Task 1: Görülen taşa kutu
 
 **Dosyalar:**
 - Değiştir: `app/src/vision/table.ts` (`Seen`), `app/src/vision/pipeline.ts` (`snapshot`)
@@ -65,7 +65,7 @@ Taş takımı olmadan sınamak için de video tekrar modu kurulur.
 - [ ] **Adım 4:** `npm test` → hepsi PASS.
 - [ ] **Adım 5:** commit: `Faz 11: görülen taşa normalize kutu`.
 
-### Görev 2: Talimat modeli
+### Task 2: Talimat modeli
 
 **Dosyalar:**
 - Oluştur: `app/src/guide/guide.ts`
@@ -98,7 +98,7 @@ Taş takımı olmadan sınamak için de video tekrar modu kurulur.
 - [ ] **Adım 4:** `npm test` → PASS.
 - [ ] **Adım 5:** commit: `Faz 11: talimat modeli ve bant metinleri`.
 
-### Görev 3: Kamera hedefleri
+### Task 3: Kamera hedefleri
 
 **Dosyalar:**
 - Oluştur: `app/src/guide/targets.ts`
@@ -126,7 +126,7 @@ Taş takımı olmadan sınamak için de video tekrar modu kurulur.
 - [ ] **Adım 4:** `npm test` → PASS.
 - [ ] **Adım 5:** commit: `Faz 11: kamera hedefleri (yanlış taşı gösterme)`.
 
-### Görev 4: Istaka taşımaları
+### Task 4: Istaka taşımaları
 
 **Dosyalar:**
 - Oluştur: `app/src/guide/rackMoves.ts`
@@ -160,7 +160,7 @@ Taş takımı olmadan sınamak için de video tekrar modu kurulur.
 - [ ] **Adım 4:** `npm test` → PASS.
 - [ ] **Adım 5:** commit: `Faz 11: ıstaka taşıma önerisi`.
 
-### Görev 5: Vurgu isabeti ölçümü
+### Task 5: Vurgu isabeti ölçümü
 
 **Dosyalar:**
 - Değiştir: `vision/synth/gamevideo.py`. `truth["rack_truth"]` = ıstaka her değiştiğinde `{ "t": ms, "slots": [[cx, cy, tile], ...] }`.
@@ -194,7 +194,7 @@ Taş takımı olmadan sınamak için de video tekrar modu kurulur.
   - Test setinde bir kez çalıştır; sonucu not et (yanlış vurgu hedefi ≤ %2).
 - [ ] **Adım 7:** commit: `Faz 11: vurgu isabeti ölçümü`.
 
-### Görev 6: Bant, "Neden?", titreşim, ayarlar
+### Task 6: Bant, "Neden?", titreşim, ayarlar
 
 **Dosyalar:**
 - Oluştur: `app/src/ui/GuideBanner.tsx`. Büyük bant; ton rengi ve simge (✕ ▲ ▼ ⏸ ★). Yazı boyutu `settings.largeText ? 1.3 : 1` katı.
@@ -217,7 +217,7 @@ Taş takımı olmadan sınamak için de video tekrar modu kurulur.
 - [ ] **Adım 6:** `npm run lint && npm run typecheck && npm test` → temiz.
 - [ ] **Adım 7:** commit: `Faz 11: uyarı bandı, Neden?, titreşim, büyük yazı`.
 
-### Görev 7: Kamera üstü katman ve durum çipleri
+### Task 7: Kamera üstü katman ve durum çipleri
 
 **Dosyalar:**
 - Oluştur: `app/src/ui/GuideOverlay.tsx`.
@@ -248,7 +248,7 @@ Taş takımı olmadan sınamak için de video tekrar modu kurulur.
 - [ ] **Adım 4:** `npm run lint && npm run typecheck && npm test` → temiz.
 - [ ] **Adım 5:** commit: `Faz 11: kamera üstü vurgular, ıstaka okları, durum çipleri`.
 
-### Görev 8: Video tekrar modu
+### Task 8: Video tekrar modu
 
 **Dosyalar:**
 - Değiştir: `app/modules/okey-vision/android/src/main/java/com/okeyasistani/vision/OkeyCameraView.kt`:
@@ -285,7 +285,7 @@ Taş takımı olmadan sınamak için de video tekrar modu kurulur.
 - [ ] **Adım 4:** `ANDROID_HOME=... ./gradlew :okey-vision:compileDebugKotlin` → BUILD SUCCESSFUL. `npm run lint && npm run typecheck && npm test` → temiz.
 - [ ] **Adım 5:** commit: `Faz 11: video tekrar modu (videodan canlı algı)`.
 
-### Görev 9: Telefonda deneme, rapor, yayın
+### Task 9: Telefonda deneme, rapor, yayın
 
 - [ ] **Adım 1:** Kullanıcıya telefona kurulumu sor.
 - [ ] **Adım 2:** Onay gelince:
