@@ -20,6 +20,13 @@ android {
 dependencies {
   // LiteRT (TensorFlow Lite'ın yeni adı). org.tensorflow.lite.Interpreter API'si (ADR 0010).
   implementation 'com.google.ai.edge.litert:litert:2.4.2'
+  // Faz 10 kamera hattı (ADR 0011): önizleme, 640×480 analiz, düşük çözünürlüklü kayıt.
+  def camerax = '1.6.2'
+  implementation "androidx.camera:camera-core:$camerax"
+  implementation "androidx.camera:camera-camera2:$camerax"
+  implementation "androidx.camera:camera-lifecycle:$camerax"
+  implementation "androidx.camera:camera-view:$camerax"
+  implementation "androidx.camera:camera-video:$camerax"
 }
 
 // LiteRT 2.4 Kotlin 2.4 ile derlenmiş; Expo SDK 58 Kotlin 2.2 kullanıyor. Biz yalnız Java API'sini

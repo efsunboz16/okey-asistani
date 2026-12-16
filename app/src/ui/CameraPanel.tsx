@@ -1,0 +1,134 @@
+// Oyun sırasında kamera paneli (ADR 0011): önizleme, canlı durum, doğrulama soruları ve bilgi
+// kartları. Kameradan gelen olaylar doğrulama sırasından geçip oyuna yazılır.
+
+import { OkeyCameraView, type NativeObservation, type OkeyCameraHandle } from 'okey-vision';
+import { useRef, useState } from 'react';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+
+import { tileName } from '../model/tiles';
+import { correctionPath, saveCorrectionLabel, type ObservationLog } from '../storage/files';
+import type { VisionPipeline } from '../vision/pipeline';
+import type { ReviewQueue } from '../vision/review';
+import type { GameEvent } from '../vision/table';
+import { Button } from './Button';
+import { TileView } from './Tile';
+import { TileGrid } from './TileGrid';
+import { colors } from './theme';
+import { ZoneOverlay } from './ZoneOverlay';
+
+export interface CameraSession {
+  pipeline: VisionPipeline;
+  review: ReviewQueue;
+  log: ObservationLog | null;
+}
+
+interface Props {
+  camera: CameraSession;
+  okey?: number;
+  onEvents: (events: GameEvent[]) => void;
+}
+
+export function CameraPanel({ camera, okey, onEvents }: Props) {
+  const { width } = useWindowDimensions();
+  const w = width - 32;
+  const h = (w * 4) / 3; // dikey 3:4 kare
+  const ref = useRef<OkeyCameraHandle>(null);
+  const [, setTick] = useState(0);
+  const [status, setStatus] = useState('Kamera açılıyor…');
+  const [fixing, setFixing] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const { pipeline, review } = camera;
+
+  function onObservation(o: NativeObservation) {
+    camera.log?.append(o);
+    const r = pipeline.push(o);
+    setStatus(o.el ? 'El var: bekleniyor' : `Kararlı izleniyor · ${o.run ? `${Math.round(o.ms)} ms` : 'değişiklik yok'}`);
+    if (!r.accepted && r.events.length === 0 && r.cards.length === 0) return;
+    const ready = review.push(r);
+    if (ready.length) onEvents(ready);
+    setTick((x) => x + 1);
+  }
+
+  async function answer(id: number, tile: number | null) {
+    const q = review.questions.find((x) => x.id === id);
+    const res = review.answer(id, tile);
+    if (res.retag) {
+      pipeline.game?.retag(res.retag.old, res.retag.tile);
+      const tr = pipeline.tracker.tracks.find((t) => t.id === res.retag?.track);
+      if (tr) {
+        pipeline.tracker.correct(tr.id, res.retag.tile);
+        const file = correctionPath();
+        if (await ref.current?.saveCrop([...tr.box], file))
+          saveCorrectionLabel({ file, tile: res.retag.tile, was: res.retag.old, at: new Date().toISOString() });
+      }
+    } else if (q?.track !== undefined) {
+      pipeline.tracker.correct(q.track, q.tile); // onaylanan okuma sabitlenir
+    }
+    setFixing(null);
+    if (res.ready.length) onEvents(res.ready);
+    setTick((x) => x + 1);
+  }
+
+  return (
+    <View style={styles.card}>
+      <View style={{ width: w, height: h }}>
+        <OkeyCameraView
+          ref={ref}
+          style={StyleSheet.absoluteFill}
+          active
+          recordPath={camera.log?.videoUri ?? null}
+          onObservation={(e) => onObservation(e.nativeEvent)}
+          onCameraError={(e) => setError(e.nativeEvent.message)}
+        />
+        <ZoneOverlay width={w} height={h} zones={pipeline.zones} />
+      </View>
+      <Text style={styles.status} testID="camera-status">
+        {error ?? status}
+        {review.waiting.length ? ` · ${review.waiting.length} olay onay bekliyor` : ''}
+      </Text>
+
+      {review.questions.map((q) => (
+        <View key={q.id} style={styles.question}>
+          <View style={styles.row}>
+            <TileView tile={q.tile} size="sm" okey={okey} />
+            <Text style={styles.qText}>{`Bu taş ${tileName(q.tile)} mı?`}</Text>
+          </View>
+          {fixing === q.id ? (
+            <TileGrid onPick={(t) => answer(q.id, t)} okey={okey} horizontalPadding={28} testIDPrefix="fix" />
+          ) : (
+            <View style={styles.row}>
+              <Button title="Doğru" kind="primary" onPress={() => answer(q.id, null)} testID={`q-ok-${q.id}`} />
+              <Button title="Düzelt" onPress={() => setFixing(q.id)} testID={`q-fix-${q.id}`} />
+            </View>
+          )}
+        </View>
+      ))}
+
+      {review.notices.map((c, i) => (
+        <View key={`${i}-${c.text}`} style={styles.notice}>
+          <Text style={styles.noticeText}>{c.text}</Text>
+          <Text style={styles.hint}>Gerekirse hamleyi aşağıdan elle gir.</Text>
+          <Button
+            title="Tamam"
+            kind="ghost"
+            onPress={() => {
+              review.dismiss(i);
+              setTick((x) => x + 1);
+            }}
+          />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { backgroundColor: colors.card, borderRadius: 12, padding: 8, gap: 8 },
+  status: { fontSize: 13, color: colors.muted },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  question: { backgroundColor: colors.accentSoft, borderRadius: 10, padding: 10, gap: 8 },
+  qText: { fontSize: 15, fontWeight: '600', color: colors.ink, flex: 1 },
+  notice: { backgroundColor: colors.dangerSoft, borderRadius: 10, padding: 10, gap: 4 },
+  noticeText: { fontSize: 14, color: colors.ink },
+  hint: { fontSize: 12, color: colors.muted },
+});

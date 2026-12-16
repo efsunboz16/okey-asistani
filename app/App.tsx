@@ -1,8 +1,9 @@
 // Faz 7: manuel girişli mobil MVP (docs/kararlar/0008-faz7-mobil-mvp.md).
+// Faz 10: kamerayla oyun (docs/kararlar/0011-faz10-kamera-takip.md).
 // Gezinme uygulama içi ekran durumuyla yapılır (birkaç ekran; expo-router kullanılmadı).
 
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 
 import { engineVersion } from './src/engine';
@@ -12,10 +13,17 @@ import {
   gamesFolder,
   listSessions,
   loadSettings,
+  loadZones,
+  ObservationLog,
   saveSession,
   saveSettings,
   type Settings,
 } from './src/storage/files';
+import type { CameraSession } from './src/ui/CameraPanel';
+import { CameraSetupScreen } from './src/ui/CameraSetupScreen';
+import type { VisionPipeline } from './src/vision/pipeline';
+import { ReviewQueue } from './src/vision/review';
+import type { SetupReading } from './src/vision/table';
 import { GameScreen } from './src/ui/GameScreen';
 import { HistoryScreen } from './src/ui/HistoryScreen';
 import { HomeScreen } from './src/ui/HomeScreen';
@@ -23,13 +31,16 @@ import { SetupScreen } from './src/ui/SetupScreen';
 import { VisionBenchScreen } from './src/ui/VisionBenchScreen';
 import { colors } from './src/ui/theme';
 
-type Screen = 'home' | 'setup' | 'game' | 'history' | 'vision';
+type Screen = 'home' | 'setup' | 'game' | 'history' | 'vision' | 'camera' | 'camera-setup';
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('home');
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [session, setSession] = useState<Session | null>(null);
   const [sessions, setSessions] = useState<Session[]>(listSessions);
+  const [camera, setCamera] = useState<CameraSession | null>(null);
+  const [reading, setReading] = useState<SetupReading | null>(null);
+  const pipeline = useRef<VisionPipeline | null>(null);
 
   function updateSession(s: Session) {
     setSession(s);
@@ -43,6 +54,10 @@ export default function App() {
 
   function go(next: Screen) {
     if (next === 'home' || next === 'history') setSessions(listSessions());
+    if (next === 'home' && camera) {
+      camera.log?.flush();
+      setCamera(null);
+    }
     setScreen(next);
   }
 
@@ -75,6 +90,7 @@ export default function App() {
           }}
           onHistory={() => go('history')}
           onVision={() => go('vision')}
+          onCamera={() => go('camera')}
         />
       ) : null}
       {screen === 'setup' ? (
@@ -82,6 +98,33 @@ export default function App() {
           onCancel={() => go('home')}
           onStart={(setup: Setup) => {
             updateSession(newSession(setup, new Date()));
+            go('game');
+          }}
+        />
+      ) : null}
+      {screen === 'camera' ? (
+        <CameraSetupScreen
+          savedZones={loadZones()}
+          onCancel={() => go('home')}
+          onRead={(p, r) => {
+            pipeline.current = p;
+            setReading(r);
+            go('camera-setup');
+          }}
+        />
+      ) : null}
+      {screen === 'camera-setup' && reading ? (
+        <SetupScreen
+          initial={reading}
+          onCancel={() => go('home')}
+          onStart={(setup: Setup) => {
+            const s = newSession(setup, new Date());
+            const p = pipeline.current;
+            if (p) {
+              p.start(setup.startingSeat, setup.hand);
+              setCamera({ pipeline: p, review: new ReviewQueue(), log: new ObservationLog(s.id, { zones: p.zones, setup }) });
+            }
+            updateSession(s);
             go('game');
           }}
         />
@@ -94,6 +137,7 @@ export default function App() {
           onChange={updateSession}
           onSettings={updateSettings}
           onExit={() => go('home')}
+          camera={camera ?? undefined}
         />
       ) : null}
       {screen === 'history' ? (

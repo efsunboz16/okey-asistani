@@ -29,15 +29,21 @@ class OkeyVisionModule : Module() {
     AsyncFunction("benchmark") { runs: Int, threads: Int ->
       benchmark(runs.coerceIn(1, 500), threads.coerceIn(1, 8))
     }
-  }
 
-  private fun loadModel(name: String): ByteBuffer {
-    val bytes = context.assets.open("models/$name").use { it.readBytes() }
-    return ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).apply {
-      put(bytes)
-      rewind()
+    // Faz 10 kamera görünümü (OkeyCameraView.kt, ADR 0011).
+    View(OkeyCameraView::class) {
+      Events("onObservation", "onCameraError")
+      Prop("active") { view: OkeyCameraView, on: Boolean -> view.active = on }
+      Prop("threads") { view: OkeyCameraView, n: Int -> view.threads = n.coerceIn(1, 8) }
+      Prop("recordPath") { view: OkeyCameraView, path: String? -> view.recordPath = path }
+      AsyncFunction("saveCrop") { view: OkeyCameraView, box: List<Double>, path: String ->
+        view.saveCrop(box, path)
+      }
+      OnViewDestroys { view: OkeyCameraView -> view.release() }
     }
   }
+
+  private fun loadModel(name: String): ByteBuffer = loadModel(context, name)
 
   private fun loadBitmap(path: String): Bitmap =
     context.assets.open(path).use { BitmapFactory.decodeStream(it) }
@@ -335,6 +341,18 @@ class Classifier(private val it: Interpreter) {
   }
 
   fun classify(crop: Image): IntArray = run(prepare(crop))
+
+  /** Başlık indeksleri ve sayı başlığının sıcaklıkla kalibre edilmiş güveni (softmax). */
+  fun headsWithConf(crop: Image, sayiTemp: Float): Pair<IntArray, Float> {
+    val heads = run(prepare(crop))
+    val logits = outs[0][0]
+    var max = Float.NEGATIVE_INFINITY
+    for (v in logits) if (v / sayiTemp > max) max = v / sayiTemp
+    var sum = 0.0
+    for (v in logits) sum += Math.exp((v / sayiTemp - max).toDouble())
+    val conf = (1.0 / sum).toFloat() // seçilen sınıfın olasılığı: exp(0) / toplam
+    return Pair(heads, conf)
+  }
 }
 
 data class Box(val x: Float, val y: Float, val w: Float, val h: Float, val score: Float, val cls: Int)

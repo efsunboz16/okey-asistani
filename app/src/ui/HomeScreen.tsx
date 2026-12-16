@@ -16,6 +16,7 @@ interface Props {
   onContinue: (s: Session) => void;
   onHistory: () => void;
   onVision: () => void;
+  onCamera: () => void;
 }
 
 export function HomeScreen(p: Props) {
@@ -28,6 +29,7 @@ export function HomeScreen(p: Props) {
       </View>
 
       <Button title="Yeni oyun" kind="primary" big onPress={p.onNew} testID="new-game" />
+      <Button title="Kamerayla oyna (deneysel)" onPress={p.onCamera} testID="camera-game" />
       {u ? (
         <Button
           title={`Yarım oyuna devam et (${u.events.length} olay, başlayan ${SEAT_NAMES[u.setup.startingSeat].toLocaleLowerCase('tr-TR')})`}

@@ -7,6 +7,6 @@
     // birbirini .ts uzantısıyla içe aktarır (docs/kararlar/0008-faz7-mobil-mvp.md).
     "allowImportingTsExtensions": true
   },
-  // Testler `npm test` ile Node'da koşar (node:test türleri için ek paket eklenmedi).
-  "exclude": ["node_modules", "src/**/*.test.ts"]
+  // Testler ve scripts/ Node'da koşar (node türleri için ek paket eklenmedi).
+  "exclude": ["node_modules", "src/**/*.test.ts", "scripts"]
 }

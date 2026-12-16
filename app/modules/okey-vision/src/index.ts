@@ -1,4 +1,6 @@
-import { requireNativeModule } from 'expo';
+import { requireNativeModule, requireNativeView } from 'expo';
+import type { Ref } from 'react';
+import type { ViewProps } from 'react-native';
 
 // Kotlin tarafı: android/src/main/java/com/okeyasistani/vision/OkeyVisionModule.kt
 export type BenchmarkResult = {
@@ -26,3 +28,33 @@ type OkeyVisionNative = {
 };
 
 export default requireNativeModule<OkeyVisionNative>('OkeyVision');
+
+// Faz 10 kamera görünümü (OkeyCameraView.kt, ADR 0011). Gözlem biçimi src/vision/observation.ts.
+export type NativeObservation = {
+  t: number;
+  w: number;
+  h: number;
+  el: boolean;
+  hands: [number, number, number, number][];
+  tiles: { b: [number, number, number, number]; s: number; r: number; c: number }[];
+  /** Dedektör bu karede çalıştı mı (değişmeyen karede önceki gözlem tekrarlanır). */
+  run: boolean;
+  ms: number;
+};
+
+export type OkeyCameraHandle = {
+  /** Son işlenen kareden kutuyu PNG olarak kaydeder (düzeltme verisi). */
+  saveCrop(box: number[], path: string): Promise<boolean>;
+};
+
+export type OkeyCameraProps = ViewProps & {
+  active: boolean;
+  threads?: number;
+  /** Verilirse düşük çözünürlüklü video bu dosyaya kaydedilir. */
+  recordPath?: string | null;
+  onObservation?: (e: { nativeEvent: NativeObservation }) => void;
+  onCameraError?: (e: { nativeEvent: { message: string } }) => void;
+  ref?: Ref<OkeyCameraHandle>;
+};
+
+export const OkeyCameraView = requireNativeView<OkeyCameraProps>('OkeyVision');

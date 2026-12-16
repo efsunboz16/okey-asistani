@@ -14,7 +14,9 @@ verir ve sesli okur.
 | `App.tsx` | Ekran geçişleri, ayarlar, oturumun kaydı |
 | `src/engine/` | Yerel `analyze` çağrısının sarmalayıcısı ve JSON türleri |
 | `src/model/` | Saf TypeScript: taş kodlaması, oturum (olay günlüğü), Türkçe metinler. Testleri `*.test.ts` |
-| `src/storage/` | `expo-file-system` ile oyun günlükleri (`<belgeler>/oyunlar/<id>.json`) ve ayarlar |
+| `src/storage/` | `expo-file-system` ile oyun günlükleri (`<belgeler>/oyunlar/<id>.json`), ayarlar, kamera bölgeleri, gözlem kayıtları ve düzeltmeler |
+| `src/vision/` | Saf TypeScript kamera takibi (Faz 10): bölgeler, iz takibi, olay çıkarımı, sorular |
+| `scripts/eval-events.ts` | Sentetik oyun gözlemlerini `src/vision/` ile oynatıp olayları ölçer (`vision/README.md`) |
 | `src/ui/` | Bileşenler ve ekranlar |
 
 Masa durumu her olaydan sonra C++ tarafında olaylardan baştan kurulur (`okey::Table`). Uygulama
@@ -38,6 +40,10 @@ Algı ölçüm ekranı (`modules/okey-vision`, Faz 9) TFLite modellerini ve örn
 ve boyut). Depo kökünde `python -m vision.perception.appassets` ile üretilir; yoksa ekran hata gösterir,
 uygulamanın geri kalanı etkilenmez.
 
+Kamera ile oyun (Faz 10, deneysel): ana ekrandan "Kamerayla oyna". CameraX önizlemesi ve algı hattı
+aynı modüldedir. Kamera bölgeleri `<belgeler>/masa-bolgeleri.json`, gözlem kayıtları
+`<belgeler>/kayitlar/<oturum>/`, düzeltmeler `<belgeler>/duzeltmeler/` altına yazılır.
+
 Windows notu: Metro'yu `C:\…` yolundan başlatın. Sürücü harfi küçükken (`c:\…`) Metro bağlantılı
 yerel paketi (`okey-engine`) çözemiyor.
 
@@ -46,7 +52,7 @@ yerel paketi (`okey-engine`) çözemiyor.
 ```sh
 npm run lint
 npm run typecheck
-npm test                 # src/model testleri, Node'un yerleşik test koşucusu (Node ≥ 22.18)
+npm test                 # src/model ve src/vision testleri, Node'un yerleşik test koşucusu (Node ≥ 22.18)
 ```
 
 ## iOS

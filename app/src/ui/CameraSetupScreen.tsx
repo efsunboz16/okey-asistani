@@ -1,0 +1,192 @@
+// Kamerayla oyun kurulumu (ADR 0011): yerleşim rehberi, bölge işaretleme, eli ve göstergeyi
+// okuma. Okunan kurulum, emin olunmayan taşlar işaretli olarak kurulum ekranına aktarılır.
+
+import { OkeyCameraView, type NativeObservation } from 'okey-vision';
+import { useEffect, useRef, useState } from 'react';
+import { PermissionsAndroid, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+
+import { tileName } from '../model/tiles';
+import { saveZones } from '../storage/files';
+import { ZONE_STEPS, addPoint, isComplete, newMarking, undoPoint, type Marking } from '../vision/calibration';
+import { VisionPipeline } from '../vision/pipeline';
+import { setupFrom, type SetupReading } from '../vision/table';
+import type { Zones } from '../vision/zones';
+import { Button } from './Button';
+import { TileView } from './Tile';
+import { bottomInset, colors, topInset } from './theme';
+import { ZoneOverlay } from './ZoneOverlay';
+
+interface Props {
+  savedZones: Zones | null;
+  onRead: (pipeline: VisionPipeline, reading: SetupReading) => void;
+  onCancel: () => void;
+}
+
+type Step = 'guide' | 'mark' | 'read';
+
+export function CameraSetupScreen({ savedZones, onRead, onCancel }: Props) {
+  const { width } = useWindowDimensions();
+  const w = width - 32;
+  const h = (w * 4) / 3;
+  const [permitted, setPermitted] = useState<boolean | null>(null);
+  const [step, setStep] = useState<Step>('guide');
+  const [marking, setMarking] = useState<Marking>(() => newMarking());
+  const [reading, setReading] = useState<SetupReading | null>(null);
+  const [pipeline, setPipeline] = useState<VisionPipeline | null>(() =>
+    savedZones ? new VisionPipeline(savedZones) : null,
+  );
+  const lastUi = useRef(0);
+
+  useEffect(() => {
+    PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA).then((r) =>
+      setPermitted(r === PermissionsAndroid.RESULTS.GRANTED),
+    );
+  }, []);
+
+  function onObservation(o: NativeObservation) {
+    const p = pipeline;
+    if (!p || step !== 'read') return;
+    p.push(o);
+    if (o.t - lastUi.current < 500) return; // ekranı saniyede iki kez güncelle
+    lastUi.current = o.t;
+    setReading(setupFrom(p.snapshot()));
+  }
+
+  function tap(pt: [number, number]) {
+    const m = addPoint(marking, pt);
+    setMarking(m);
+    if (isComplete(m)) {
+      saveZones(m.zones);
+      setPipeline(new VisionPipeline(m.zones));
+      setStep('read');
+    }
+  }
+
+  if (permitted === false) {
+    return (
+      <View style={[styles.screen, styles.content]}>
+        <Text style={styles.text}>Kamera izni verilmedi. Ayarlardan izin verip yeniden dene.</Text>
+        <Button title="Geri" onPress={onCancel} />
+      </View>
+    );
+  }
+
+  const cur = ZONE_STEPS[marking.step];
+  const zones = step === 'mark' ? marking.zones : (pipeline?.zones ?? {});
+
+  return (
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <View style={styles.header}>
+        <Text style={styles.title}>Kamerayla oyna</Text>
+        <Button title="Vazgeç" kind="ghost" onPress={onCancel} testID="camera-cancel" />
+      </View>
+
+      {step === 'guide' ? (
+        <View style={styles.card}>
+          <Text style={styles.section}>Telefonu yerleştir</Text>
+          <Text style={styles.text}>
+            • Telefonu ıstakanın arkasına, masaya yukarıdan bakacak biçimde sabitle.{'\n'}• Görüntüde ıstakan
+            altta, dört atık yeri ve ortadaki deste ile gösterge görünsün.{'\n'}• Telefonu oyun boyunca oynatma;
+            kayarsa bölgeleri yeniden işaretle.{'\n'}• Işık taşlara doğrudan vursun, parlama olmasın.
+          </Text>
+        </View>
+      ) : null}
+
+      {permitted ? (
+        <View style={{ width: w, height: h }}>
+          <OkeyCameraView
+            style={StyleSheet.absoluteFill}
+            active
+            onObservation={(e) => onObservation(e.nativeEvent)}
+          />
+          <ZoneOverlay
+            width={w}
+            height={h}
+            zones={zones}
+            points={step === 'mark' ? marking.points : []}
+            onTap={step === 'mark' ? tap : undefined}
+          />
+        </View>
+      ) : (
+        <Text style={styles.text}>Kamera izni bekleniyor…</Text>
+      )}
+
+      {step === 'guide' ? (
+        <>
+          <Button
+            title="Bölgeleri işaretle"
+            kind="primary"
+            onPress={() => {
+              setMarking(newMarking());
+              setStep('mark');
+            }}
+            testID="mark-zones"
+          />
+          {savedZones ? (
+            <Button title="Kayıtlı bölgeleri kullan" onPress={() => setStep('read')} testID="use-saved-zones" />
+          ) : null}
+        </>
+      ) : null}
+
+      {step === 'mark' && cur ? (
+        <View style={styles.card}>
+          <Text style={styles.section}>
+            {marking.step + 1}/{ZONE_STEPS.length}: {cur.title}
+          </Text>
+          <Text style={styles.text}>
+            {cur.hint}. Dört köşesine dokun ({marking.points.length}/4).
+          </Text>
+          {marking.error ? <Text style={styles.error}>{marking.error}</Text> : null}
+          <Button title="Geri al" kind="ghost" onPress={() => setMarking(undoPoint(marking))} />
+        </View>
+      ) : null}
+
+      {step === 'read' ? (
+        <View style={styles.card}>
+          <Text style={styles.section}>Okunan el</Text>
+          {reading ? (
+            <>
+              <Text style={styles.text}>
+                Istakada {reading.hand.length} taş. Gösterge:{' '}
+                {reading.gosterge >= 0 ? tileName(reading.gosterge) : 'okunamadı'}
+                {reading.gostergeUnsure && reading.gosterge >= 0 ? ' (emin değilim)' : ''}
+              </Text>
+              <View style={styles.tiles}>
+                {reading.hand.map((t, i) => (
+                  <TileView key={i} tile={t} size="sm" />
+                ))}
+              </View>
+              {reading.unsure.length ? (
+                <Text style={styles.error}>
+                  Emin olunmayan: {reading.unsure.map((t) => tileName(t)).join(', ')}. Sonraki ekranda kontrol et.
+                </Text>
+              ) : null}
+              <Button
+                title="Bu eli kullan"
+                kind="primary"
+                disabled={reading.hand.length === 0 || !pipeline}
+                onPress={() => pipeline && onRead(pipeline, reading)}
+                testID="use-reading"
+              />
+            </>
+          ) : (
+            <Text style={styles.text}>Taşlar okunuyor…</Text>
+          )}
+          <Button title="Bölgeleri yeniden işaretle" kind="ghost" onPress={() => setStep('mark')} />
+        </View>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  content: { paddingTop: topInset + 12, paddingBottom: bottomInset + 16, paddingHorizontal: 16, gap: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  title: { fontSize: 24, fontWeight: '800', color: colors.ink },
+  card: { backgroundColor: colors.card, borderRadius: 12, padding: 14, gap: 8 },
+  section: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  text: { fontSize: 14, color: colors.ink, lineHeight: 20 },
+  error: { fontSize: 13, color: colors.danger },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
+});

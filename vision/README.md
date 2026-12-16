@@ -110,3 +110,31 @@ Ultralytics AGPL-3.0 lisanslıdır (ADR 0010).
 | `perception/pipeline.py` | Dedektör, kesim ve sınıflandırıcı hattı; ayrılmış koşullarda ıstaka ölçümü |
 | `perception/export.py` | TFLite dışa aktarımı (türevler `CLS_VARIANT`, `DET_VARIANT`), doğruluk, gecikme |
 | `perception/appassets.py` | Uygulama ölçüm ekranının modelleri ve örnekleri |
+
+## Sentetik oyun videosu (Faz 10)
+
+Kararlar: [docs/kararlar/0011-faz10-kamera-takip.md](../docs/kararlar/0011-faz10-kamera-takip.md) ·
+Rapor: [docs/raporlar/faz10.md](../docs/raporlar/faz10.md)
+
+Faz 5 simülatörünün oyunları sabit kameradan çizilir. Karelerden Faz 9 TFLite modelleriyle gözlem
+üretilir. Olaylar uygulamanın TypeScript koduyla çıkarılıp gerçekle karşılaştırılır.
+
+```sh
+# Gözlem üretimi (modeller önce `export` ile üretilmiş olmalı)
+python -m vision.perception.observe --games 20 --seed 0 --workers 5 --threads 3 --out vision/data/gamevideo-gelistirme
+python -m vision.perception.observe --games 20 --seed 1 --workers 5 --threads 3 --video 2 --out vision/data/gamevideo-test
+
+# Değerlendirme (app/ içinde): kaçan, yanlış, sessiz hata, kartlar, kurulum, gecikme -> <dizin>/eval.json
+node scripts/eval-events.ts ../vision/data/gamevideo-test
+```
+
+- Her oyun dizininde `truth.json` (bölgeler, el, gösterge, gerçek olaylar), `obs.jsonl` (kare
+  gözlemleri) ve istenirse `video.mp4` olur.
+- Çift sıralı oyunlar `svg-okeytasi` (eğitimde görülmemiş taş tasarımı), tek sıralılar prosedürel
+  setlerle çizilir.
+- Tohum 0 geliştirme setidir. Tohum 1 ayrılmış test setidir; ayar yapmak için kullanılmaz.
+
+| Modül | Görev |
+|---|---|
+| `synth/gamevideo.py` | Oyun senaryosu (el yolları, bekleme), kare çizimi, gerçek olaylar ve bölgeler |
+| `perception/observe.py` | Karelerden gözlem; değişmeyen karede dedektörü atlama (telefondaki kural) |

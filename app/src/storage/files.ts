@@ -1,9 +1,12 @@
 // Oyun günlükleri (<belgeler>/oyunlar/<id>.json) ve ayarlar (<belgeler>/ayarlar.json).
+// Faz 10 (ADR 0011): masa bölgeleri (masa-bolgeleri.json), kamera kayıtları
+// (kayitlar/<id>/gozlem.jsonl + video.mp4) ve düzeltmeler (duzeltmeler/*.png + etiketler.jsonl).
 
 import { Directory, File, Paths } from 'expo-file-system';
 
 import type { EngineMode } from '../engine';
 import type { Session } from '../model/session';
+import type { Zones } from '../vision/zones';
 
 export interface Settings {
   mode: EngineMode;
@@ -65,4 +68,64 @@ export function loadSettings(): Settings {
 
 export function saveSettings(s: Settings): void {
   writeJson(settingsFile(), s);
+}
+
+// --- Faz 10: kamera ----------------------------------------------------------------------------
+
+const zonesFile = () => new File(Paths.document, 'masa-bolgeleri.json');
+
+export function loadZones(): Zones | null {
+  try {
+    const f = zonesFile();
+    return f.exists ? (JSON.parse(f.textSync()) as Zones) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveZones(z: Zones): void {
+  writeJson(zonesFile(), z);
+}
+
+function subDir(...names: string[]): Directory {
+  const dir = new Directory(Paths.document, ...names);
+  if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
+  return dir;
+}
+
+/** Oyunun kamera kaydı: gözlemler (JSON satırları) tamponlanıp toplu yazılır; video aynı klasörde. */
+export class ObservationLog {
+  private readonly file: File;
+  private buf: string[] = [];
+  readonly videoUri: string;
+
+  constructor(sessionId: string, meta: unknown) {
+    const dir = subDir('kayitlar', sessionId);
+    this.file = new File(dir, 'gozlem.jsonl');
+    if (!this.file.exists) this.file.create({ intermediates: true });
+    writeJson(new File(dir, 'bilgi.json'), meta);
+    this.videoUri = new File(dir, 'video.mp4').uri;
+  }
+
+  append(obs: unknown): void {
+    this.buf.push(JSON.stringify(obs));
+    if (this.buf.length >= 20) this.flush();
+  }
+
+  flush(): void {
+    if (this.buf.length === 0) return;
+    this.file.writeSync(this.buf.join('\n') + '\n', { append: true });
+    this.buf = [];
+  }
+}
+
+/** Düzeltme kırpıntısının yolu; etiketi etiketler.jsonl'e eklenir (Faz 8 veri döngüsü). */
+export function correctionPath(): string {
+  return new File(subDir('duzeltmeler'), `${Date.now()}.png`).uri;
+}
+
+export function saveCorrectionLabel(entry: { file: string; tile: number; was: number; at: string }): void {
+  const f = new File(subDir('duzeltmeler'), 'etiketler.jsonl');
+  if (!f.exists) f.create({ intermediates: true });
+  f.writeSync(JSON.stringify(entry) + '\n', { append: true });
 }

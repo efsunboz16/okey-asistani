@@ -3,7 +3,8 @@
     python -m vision.perception.appassets
 
 Yazdıkları:
-- ``models/``: TFLite dedektör ve sınıflandırıcı (türev: ``export.DET_VARIANT``/``CLS_VARIANT``).
+- ``models/``: TFLite dedektör ve sınıflandırıcı (türev: ``export.DET_VARIANT``/``CLS_VARIANT``),
+  ``classifier.json``: başlık sıcaklıkları (kamera hattı kalibre güveni hesaplar, Faz 10).
 - ``samples/crops`` ve ``labels.json``: test bölmesinden, ayrılan setlerden eşit sayıda kırpıntı ve
   beklenen başlık indeksleri. Cihazdaki ön işlemenin Python'la eşliğini denetler.
 - ``samples/scene.jpg`` ve ``scene.json``: ayrılmış koşulda (okey-tasi-svg, sarı ampul) bir ıstaka
@@ -55,6 +56,12 @@ def write_samples(rows: list[dict], root: Path, out: Path, per_set: int = 20) ->
     return labels
 
 
+def write_model_meta(out: Path, temps) -> None:
+    (out / "models").mkdir(parents=True, exist_ok=True)
+    meta = {"temps": [float(t) for t in temps], "heads": ["sayi", "renk", "yon"]}
+    (out / "models" / "classifier.json").write_text(json.dumps(meta), encoding="utf-8")
+
+
 def write_scene(out: Path) -> int:
     from vision.synth import compose
 
@@ -79,6 +86,9 @@ def main() -> None:
     (ASSETS / "models").mkdir(parents=True, exist_ok=True)
     for src in (export.DET_TFLITE, export.CLS_TFLITE):
         shutil.copy(src, ASSETS / "models" / src.name)
+    import torch
+
+    write_model_meta(ASSETS, torch.load(classifier.MODEL_PATH, map_location="cpu")["temps"])
     labels = write_samples(classifier.load_rows(), DATA / "crops", ASSETS)
     n = write_scene(ASSETS)
     print(f"{len(labels)} örnek kırpıntı, sahnede {n} taş -> {ASSETS}")

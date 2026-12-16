@@ -26,7 +26,9 @@ import {
 } from '../model/session';
 import { tileName } from '../model/tiles';
 import type { Settings } from '../storage/files';
+import type { GameEvent } from '../vision/table';
 import { Button } from './Button';
+import { CameraPanel, type CameraSession } from './CameraPanel';
 import { Rack } from './Rack';
 import { TileView } from './Tile';
 import { TileGrid } from './TileGrid';
@@ -38,6 +40,8 @@ interface Props {
   onChange: (s: Session) => void;
   onSettings: (s: Settings) => void;
   onExit: () => void;
+  /** Kamerayla oyun (Faz 10): olaylar kameradan gelir, elle giriş de açık kalır. */
+  camera?: CameraSession;
 }
 
 interface Advice {
@@ -63,7 +67,7 @@ const KEY_WIN_KIND: Record<string, WinKind> = {
   bitir_okey_atarak_cift: 'okey_cift',
 };
 
-export function GameScreen({ session, settings, onChange, onSettings, onExit }: Props) {
+export function GameScreen({ session, settings, onChange, onSettings, onExit, camera }: Props) {
   const analysis = useMemo(() => analyzeTable(session.setup, session.events), [session.setup, session.events]);
   const [error, setError] = useState<string | null>(null);
   const [winMode, setWinMode] = useState(false);
@@ -112,13 +116,29 @@ export function GameScreen({ session, settings, onChange, onSettings, onExit }: 
     return () => clearTimeout(id);
   }, [n, myTurn, settings.mode]);
 
+  // Kameranın masa durumu oturumdan yeniden kurulur (elle giriş, geri alma, kabul edilmeyen olay).
+  function resyncCamera(events: readonly Omit<TableEvent, 'at'>[]) {
+    camera?.pipeline.start(session.setup.startingSeat, session.setup.hand, events);
+  }
+
   function commit(ev: Omit<TableEvent, 'at'>, kind: WinKind = 'normal') {
+    if (commitAll([ev], kind) && camera) resyncCamera([...session.events, ev]);
+  }
+
+  // Kameradan gelen olaylar: ilk kabul edilmeyende durulur, kamera oturuma eşitlenir.
+  function commitCamera(evs: GameEvent[]) {
+    const ok = commitAll(evs);
+    if (!ok) resyncCamera(session.events);
+  }
+
+  function commitAll(evs: Omit<TableEvent, 'at'>[], kind: WinKind = 'normal'): boolean {
     const now = new Date();
-    let next = withEvent(session, ev, now);
+    let next = session;
+    for (const ev of evs) next = withEvent(next, ev, now);
     const r = analyzeTable(next.setup, next.events);
     if (!r.ok) {
-      setError(r.error);
-      return;
+      setError(camera ? `Kamera olayı kabul edilmedi: ${r.error}` : r.error);
+      return false;
     }
     setError(null);
     setWinMode(false);
@@ -134,6 +154,7 @@ export function GameScreen({ session, settings, onChange, onSettings, onExit }: 
       );
     }
     onChange(next);
+    return true;
   }
 
   function back() {
@@ -141,7 +162,9 @@ export function GameScreen({ session, settings, onChange, onSettings, onExit }: 
     setWinMode(false);
     setPicked(null);
     inputAt.current = 0;
-    onChange(undo(session));
+    const prev = undo(session);
+    onChange(prev);
+    if (camera) resyncCamera(prev.events);
   }
 
   if (!analysis.ok || !state) {
@@ -161,6 +184,9 @@ export function GameScreen({ session, settings, onChange, onSettings, onExit }: 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Header state={state} settings={settings} onSettings={onSettings} onExit={onExit} />
+      {camera && state.phase !== 'finished' ? (
+        <CameraPanel camera={camera} okey={state.okey} onEvents={commitCamera} />
+      ) : null}
       <Opponents state={state} />
 
       {state.phase === 'finished' ? (

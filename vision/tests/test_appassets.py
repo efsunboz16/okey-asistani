@@ -36,3 +36,9 @@ def test_sample_crops_are_test_only_balanced_and_labelled(tmp_path):
     assert all((out / "samples" / "crops" / name).is_file() for name in labels)
     assert {"sayi", "renk"} <= set(next(iter(labels.values())))
     assert all(v["renk"] == -1 for v in labels.values() if v["sayi"] == 13)  # sahte: renk maskeli
+
+
+def test_model_meta_carries_classifier_temperatures(tmp_path):
+    appassets.write_model_meta(tmp_path, [1.25, 0.9, 1.0])
+    data = json.loads((tmp_path / "models" / "classifier.json").read_text(encoding="utf-8"))
+    assert data == {"temps": [1.25, 0.9, 1.0], "heads": ["sayi", "renk", "yon"]}

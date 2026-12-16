@@ -1,4 +1,5 @@
-// Yeni oyun: gösterge, başlayan oyuncu, ıstaka girişi.
+// Yeni oyun: gösterge, başlayan oyuncu, ıstaka girişi. Kamerayla kurulumda (Faz 10) okunan el ve
+// gösterge önceden doldurulur; kameranın emin olmadığı taşlar kullanıcıya gösterilir.
 
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -14,14 +15,17 @@ import { bottomInset, colors, topInset } from './theme';
 interface Props {
   onStart: (setup: Setup) => void;
   onCancel: () => void;
+  initial?: { gosterge: number; hand: number[]; unsure: number[] };
 }
 
 const SEAT_HINTS = ['', 'benden sonra oynar', 'karşımda', 'benden önce oynar'];
 
-export function SetupScreen({ onStart, onCancel }: Props) {
-  const [gosterge, setGosterge] = useState<number | null>(null);
-  const [starting, setStarting] = useState<number | null>(null);
-  const [hand, setHand] = useState<number[]>([]);
+export function SetupScreen({ onStart, onCancel, initial }: Props) {
+  const [gosterge, setGosterge] = useState<number | null>(
+    initial && initial.gosterge >= 0 && initial.gosterge !== 52 ? initial.gosterge : null,
+  );
+  const [starting, setStarting] = useState<number | null>(initial?.hand.length === 15 ? 0 : null);
+  const [hand, setHand] = useState<number[]>(initial ? initial.hand.slice(0, 15) : []);
   const [error, setError] = useState<string | null>(null);
 
   const need = starting === 0 ? 15 : 14;
@@ -59,6 +63,15 @@ export function SetupScreen({ onStart, onCancel }: Props) {
         <Text style={styles.title}>Yeni oyun</Text>
         <Button title="Vazgeç" kind="ghost" onPress={onCancel} testID="setup-cancel" />
       </View>
+
+      {initial ? (
+        <Text style={styles.note} testID="camera-reading-note">
+          Kameranın okuduğu el ve gösterge dolduruldu; kontrol et.
+          {initial.unsure.length
+            ? ` Emin olunmayan: ${initial.unsure.map((t) => tileName(t)).join(', ')}. Yanlışsa çıkarıp doğrusunu ekle.`
+            : ''}
+        </Text>
+      ) : null}
 
       <Text style={styles.section}>1. Gösterge</Text>
       {gosterge === null ? (
@@ -145,4 +158,5 @@ const styles = StyleSheet.create({
   hint: { fontSize: 12, color: colors.muted, textAlign: 'center' },
   chosen: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, minHeight: 44, alignItems: 'center' },
   error: { color: colors.danger, fontSize: 15, fontWeight: '600' },
+  note: { backgroundColor: colors.accentSoft, borderRadius: 10, padding: 10, fontSize: 14, color: colors.ink },
 });
