@@ -71,3 +71,11 @@ test('bilgi kartı kapatılır; aynı soru iki kez eklenmez', () => {
   q.dismiss(0);
   assert.equal(q.notices.length, 0);
 });
+
+test('askedTracks cevaplanmamış soruların izleri', () => {
+  const q = new ReviewQueue();
+  q.push({ events: [], cards: [ask(5, 7), ask(9, 8)] });
+  assert.deepEqual([...q.askedTracks()].sort(), [7, 8]);
+  q.answer(q.questions[0].id, null);
+  assert.deepEqual([...q.askedTracks()], [8]);
+});

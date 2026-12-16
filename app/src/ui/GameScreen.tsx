@@ -189,13 +189,21 @@ export function GameScreen({ session, settings, onChange, onSettings, onExit, ca
   const layout = current?.layout.length ? current.layout : analysis.layout;
   const layoutAfter = current?.layout.length ? current.layoutAfter : -1;
   const last = n > 0 ? session.events[n - 1] : null;
+  const guide = guideFor(state, current?.decision ?? null);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <GuideBanner guide={guideFor(state, current?.decision ?? null)} large={settings.largeText} />
+      <GuideBanner guide={guide} large={settings.largeText} />
       <Header state={state} settings={settings} onSettings={onSettings} onExit={onExit} />
       {camera && state.phase !== 'finished' ? (
-        <CameraPanel camera={camera} okey={state.okey} onEvents={commitCamera} />
+        <CameraPanel
+          camera={camera}
+          okey={state.okey}
+          onEvents={commitCamera}
+          guide={guide}
+          layout={analysis.layout}
+          myTurn={myTurn}
+        />
       ) : null}
       <Opponents state={state} />
 

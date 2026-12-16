@@ -5,12 +5,18 @@ import { OkeyCameraView, type NativeObservation, type OkeyCameraHandle } from 'o
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
+import type { Guide } from '../guide/guide';
+import { type Move, rackMoves } from '../guide/rackMoves';
+import { type Target, targetsFor } from '../guide/targets';
 import { tileName } from '../model/tiles';
 import { correctionPath, saveCorrectionLabel, type ObservationLog } from '../storage/files';
 import type { VisionPipeline } from '../vision/pipeline';
 import type { ReviewQueue } from '../vision/review';
-import type { GameEvent } from '../vision/table';
+import type { Box } from '../vision/observation';
+import type { GameEvent, Seen } from '../vision/table';
 import { Button } from './Button';
+import { GuideOverlay } from './GuideOverlay';
+import { PhysicalRack } from './PhysicalRack';
 import { TileView } from './Tile';
 import { TileGrid } from './TileGrid';
 import { colors } from './theme';
@@ -26,9 +32,24 @@ interface Props {
   camera: CameraSession;
   okey?: number;
   onEvents: (events: GameEvent[]) => void;
+  /** Yönlendirme (Faz 11): talimat, motorun dizilimi, sıra bende mi. */
+  guide: Guide | null;
+  layout: number[][];
+  myTurn: boolean;
+  /** Video tekrarı (Faz 11): verilirse kamera yerine bu video oynar. */
+  source?: { name: string; path: string } | null;
 }
 
-export function CameraPanel({ camera, okey, onEvents }: Props) {
+interface GuideView {
+  targets: Target[];
+  moves: Move[];
+  boxes: Map<number, Box>;
+  rows: [Seen[], Seen[]];
+}
+
+const EMPTY_VIEW: GuideView = { targets: [], moves: [], boxes: new Map(), rows: [[], []] };
+
+export function CameraPanel({ camera, okey, onEvents, guide, layout, myTurn, source }: Props) {
   const { width } = useWindowDimensions();
   const w = width - 32;
   const h = (w * 4) / 3; // dikey 3:4 kare
@@ -37,12 +58,27 @@ export function CameraPanel({ camera, okey, onEvents }: Props) {
   const [status, setStatus] = useState('Kamera açılıyor…');
   const [fixing, setFixing] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [hand, setHand] = useState(false);
+  const [view, setView] = useState<GuideView>(EMPTY_VIEW);
   const { pipeline, review } = camera;
 
   function onObservation(o: NativeObservation) {
     camera.log?.append(o);
     const r = pipeline.push(o);
     setStatus(o.el ? 'El var: bekleniyor' : `Kararlı izleniyor · ${o.run ? `${Math.round(o.ms)} ms` : 'değişiklik yok'}`);
+    setHand(o.el);
+    // Vurgular yalnız elsiz karelerde güncellenir: taşınırken titremesin.
+    if (!o.el) {
+      const snap = pipeline.snapshot();
+      const rack = [...snap.rack[0], ...snap.rack[1]];
+      const boxes = new Map(rack.flatMap((x) => (x.box ? [[x.track, x.box] as [number, Box]] : [])));
+      setView({
+        targets: targetsFor(guide, snap, pipeline.zones, review.askedTracks()),
+        moves: myTurn ? [] : rackMoves(rack, layout),
+        boxes,
+        rows: snap.rack,
+      });
+    }
     if (!r.accepted && r.events.length === 0 && r.cards.length === 0) return;
     const ready = review.push(r);
     if (ready.length) onEvents(ready);
@@ -81,7 +117,23 @@ export function CameraPanel({ camera, okey, onEvents }: Props) {
           onCameraError={(e) => setError(e.nativeEvent.message)}
         />
         <ZoneOverlay width={w} height={h} zones={pipeline.zones} />
+        <GuideOverlay width={w} height={h} targets={view.targets} moves={view.moves} boxes={view.boxes} />
       </View>
+      <View style={styles.chips}>
+        {hand ? <Chip text="El kadrajda — bekleniyor" warn /> : null}
+        <Chip
+          text={review.questions.length ? `Algı: ${review.questions.length} soru bekliyor` : 'Algı: iyi'}
+          warn={review.questions.length > 0}
+        />
+        <Chip text={source ? `Video: ${source.name}` : 'Kaynak: Kamera'} />
+        <Chip text={source ? 'Bölgeler: videodan' : 'Bölgeler: kayıtlı'} />
+      </View>
+      {view.moves.length ? (
+        <>
+          <Text style={styles.hint}>Istakanı düzenle (sıra sende değilken):</Text>
+          <PhysicalRack rows={view.rows} moves={view.moves} okey={okey} />
+        </>
+      ) : null}
       <Text style={styles.status} testID="camera-status">
         {error ?? status}
         {review.waiting.length ? ` · ${review.waiting.length} olay onay bekliyor` : ''}
@@ -122,7 +174,19 @@ export function CameraPanel({ camera, okey, onEvents }: Props) {
   );
 }
 
+function Chip({ text, warn }: { text: string; warn?: boolean }) {
+  return (
+    <View style={[styles.chip, warn && styles.chipWarn]}>
+      <Text style={styles.chipText}>{text}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { backgroundColor: '#E8E3D7', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
+  chipWarn: { backgroundColor: '#FFE082' },
+  chipText: { fontSize: 12, color: '#1B1B1B', fontWeight: '600' },
   card: { backgroundColor: colors.card, borderRadius: 12, padding: 8, gap: 8 },
   status: { fontSize: 13, color: colors.muted },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },

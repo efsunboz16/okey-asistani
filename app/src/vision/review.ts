@@ -51,6 +51,11 @@ export class ReviewQueue {
     return retag ? { ready: this.flush(), retag } : { ready: this.flush() };
   }
 
+  /** Cevaplanmamış soruların izleri: bu izler kamera üstünde vurgulanmaz (ADR 0012 §3). */
+  askedTracks(): Set<number> {
+    return new Set(this.questions.flatMap((q) => (q.track === undefined ? [] : [q.track])));
+  }
+
   dismiss(index: number): void {
     this.notices = this.notices.filter((_, i) => i !== index);
   }
