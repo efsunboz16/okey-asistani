@@ -116,3 +116,15 @@ def test_video_is_deterministic():
     fa, fb = next(iter(a.frames())), next(iter(b.frames()))
     assert np.array_equal(fa.image, fb.image)
     assert a.truth == b.truth
+
+
+def test_rack_truth_starts_with_initial_rack(video):
+    v, _ = video
+    rt = v.truth["rack_truth"]
+    first = sorted(tile for _, _, tile in rt[0]["slots"])
+    assert rt[0]["t"] == 0
+    assert first == sorted(t for t, _ in (s for s in v.initial.rack if s is not None))
+    assert [r["t"] for r in rt] == sorted(r["t"] for r in rt)
+    for r in rt:
+        for cx, cy, _ in r["slots"]:
+            assert 0 <= cx <= 1 and 0 <= cy <= 1

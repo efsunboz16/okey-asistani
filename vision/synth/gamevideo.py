@@ -190,6 +190,7 @@ class GameVideo:
             ],
             "frames": len(self.script),
             "outcome": str(game.result.outcome),
+            "rack_truth": self._rack_truth(),
         }
 
     # --- senaryo ----------------------------------------------------------------------------
@@ -361,6 +362,27 @@ class GameVideo:
         img = augment.add_noise(img, frame_rng)
         img = augment.jpeg(img, frame_rng.randint(70, 92))
         return Frame(idx * FRAME_MS, img, mask is not None, self._tops(st))
+
+    def _rack_truth(self) -> list[dict]:
+        """Istaka her değişince dolu yuvalar: ``[cx, cy, taş]`` (normalize görüntü merkezi)."""
+        st = _State(list(self.initial.rack), [[], [], [], []])
+        out: list[dict] = []
+        last = None
+        for idx, (_, op) in enumerate(self.script):
+            if op is not None:
+                self._apply(st, op)
+            key = [(slot, e[0]) for slot, e in enumerate(st.rack) if e is not None]
+            if key == last:
+                continue
+            last = key
+            pts = np.array([_slot_center(slot) for slot, _ in key], float).reshape(-1, 2)
+            warped = augment.warp_points(self.m, pts) if len(key) else pts
+            slots = [
+                [round(float(x) / W, 4), round(float(y) / H, 4), int(tile)]
+                for (x, y), (_, tile) in zip(warped, key, strict=True)
+            ]
+            out.append({"t": idx * FRAME_MS, "slots": slots})
+        return out
 
     def _tops(self, st: _State) -> list[tuple[float, float] | None]:
         """Yığınların üst taşının görüntüdeki merkezi."""
