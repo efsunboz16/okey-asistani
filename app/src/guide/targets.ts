@@ -18,8 +18,18 @@ function best(seen: readonly Seen[], tile: number, asked: ReadonlySet<number>): 
   return out;
 }
 
+/**
+ * Hamle yapılınca (olay henüz kabul edilmemişken) eski talimatın vurgusu kalmasın: atış ıstakada
+ * 15 taşken, çekiş ve alış 14 taşken gösterilir. Yoksa atılan taşın ikinci kopyası vurgulanabilirdi.
+ */
+const RACK_BEFORE_DISCARD = 15;
+const RACK_BEFORE_DRAW = 14;
+
 export function targetsFor(g: Guide | null, s: Snapshot, zones: Zones, asked: ReadonlySet<number>): Target[] {
   if (!g) return [];
+  const n = s.rack[0].length + s.rack[1].length;
+  if ((g.kind === 'at' || g.kind === 'bitir') && n !== RACK_BEFORE_DISCARD) return [];
+  if ((g.kind === 'al' || g.kind === 'cek') && n !== RACK_BEFORE_DRAW) return [];
   switch (g.kind) {
     case 'at':
     case 'bitir': {

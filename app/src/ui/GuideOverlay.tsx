@@ -16,6 +16,8 @@ interface Props {
   moves: Move[];
   /** İz → normalize kutu (okların uçları için). */
   boxes: Map<number, Box>;
+  /** Okuma sırasında ilk iz (üst katın solu): "başa koy" okları bunun soluna gider. */
+  first: number | null;
 }
 
 const RED = '#E53935';
@@ -85,8 +87,8 @@ function Arrow({ a, b, n }: { a: Point; b: Point; n: number }) {
   );
 }
 
-export function GuideOverlay({ width: w, height: h, targets, moves, boxes }: Props) {
-  const first = [...boxes.values()].sort((p, q) => p[0] - q[0])[0];
+export function GuideOverlay({ width: w, height: h, targets, moves, boxes, first: firstTrack }: Props) {
+  const first = firstTrack === null ? undefined : boxes.get(firstTrack);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="guide-overlay">
       {targets.map((t, i) => {
@@ -106,9 +108,9 @@ export function GuideOverlay({ width: w, height: h, targets, moves, boxes }: Pro
       {moves.map((m, i) => {
         const from = boxes.get(m.track);
         const after = m.after === null ? null : boxes.get(m.after);
-        if (!from || (m.after !== null && !after) || (m.after === null && !first)) return null;
-        const a: Point = [(from[0] + from[2] / 2) * w, (from[1] + from[3] / 2) * h];
         const ref = after ?? first;
+        if (!from || !ref || (m.after !== null && !after)) return null;
+        const a: Point = [(from[0] + from[2] / 2) * w, (from[1] + from[3] / 2) * h];
         const x = after ? ref[0] + ref[2] * 1.5 : ref[0] - ref[2] * 0.5;
         const b: Point = [x * w, (ref[1] + ref[3] / 2) * h];
         return <Arrow key={m.track} a={a} b={b} n={i + 1} />;

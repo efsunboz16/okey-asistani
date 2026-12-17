@@ -12,6 +12,7 @@ import { tileName } from '../model/tiles';
 import { correctionPath, saveCorrectionLabel, type ObservationLog } from '../storage/files';
 import type { VisionPipeline } from '../vision/pipeline';
 import type { ReviewQueue } from '../vision/review';
+import { panelHeight } from '../vision/frame';
 import type { Box } from '../vision/observation';
 import type { GameEvent, Seen } from '../vision/table';
 import { Button } from './Button';
@@ -53,7 +54,8 @@ export function CameraPanel({ camera, okey, onEvents, guide, layout, myTurn }: P
   const source = camera.replay ?? null;
   const { width } = useWindowDimensions();
   const w = width - 32;
-  const h = (w * 4) / 3; // dikey 3:4 kare
+  const [frame, setFrame] = useState<{ w: number; h: number } | null>(null);
+  const h = panelHeight(w, frame); // kameradan dikey 3:4, yatay videodan 4:3
   const ref = useRef<OkeyCameraHandle>(null);
   const [, setTick] = useState(0);
   const [status, setStatus] = useState('Kamera açılıyor…');
@@ -64,6 +66,7 @@ export function CameraPanel({ camera, okey, onEvents, guide, layout, myTurn }: P
   const { pipeline, review } = camera;
 
   function onObservation(o: NativeObservation) {
+    if (!frame || frame.w !== o.w || frame.h !== o.h) setFrame({ w: o.w, h: o.h });
     camera.log?.append(o);
     const r = pipeline.push(o);
     setStatus(o.el ? 'El var: bekleniyor' : `Kararlı izleniyor · ${o.run ? `${Math.round(o.ms)} ms` : 'değişiklik yok'}`);
@@ -74,8 +77,9 @@ export function CameraPanel({ camera, okey, onEvents, guide, layout, myTurn }: P
       const rack = [...snap.rack[0], ...snap.rack[1]];
       const boxes = new Map(rack.flatMap((x) => (x.box ? [[x.track, x.box] as [number, Box]] : [])));
       setView({
-        targets: targetsFor(guide, snap, pipeline.zones, review.askedTracks()),
-        moves: myTurn ? [] : rackMoves(rack, layout),
+        // Onay bekleyen olay varken masa durumu eski: vurgu yok, yalnız bant.
+        targets: review.waiting.length ? [] : targetsFor(guide, snap, pipeline.zones, review.askedTracks()),
+        moves: myTurn || review.waiting.length ? [] : rackMoves(rack, layout, review.askedTracks()),
         boxes,
         rows: snap.rack,
       });
@@ -122,7 +126,14 @@ export function CameraPanel({ camera, okey, onEvents, guide, layout, myTurn }: P
           onCameraError={(e) => setError(e.nativeEvent.message)}
         />
         <ZoneOverlay width={w} height={h} zones={pipeline.zones} />
-        <GuideOverlay width={w} height={h} targets={view.targets} moves={view.moves} boxes={view.boxes} />
+        <GuideOverlay
+          width={w}
+          height={h}
+          targets={view.targets}
+          moves={view.moves}
+          boxes={view.boxes}
+          first={(view.rows[0][0] ?? view.rows[1][0])?.track ?? null}
+        />
       </View>
       <View style={styles.chips}>
         {hand ? <Chip text="El kadrajda — bekleniyor" warn /> : null}

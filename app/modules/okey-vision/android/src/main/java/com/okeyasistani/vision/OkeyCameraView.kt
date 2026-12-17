@@ -241,9 +241,10 @@ class OkeyCameraView(context: Context, appContext: AppContext) : ExpoView(contex
               break
             }
             val bmp = batch[k]
-            post { imageView.setImageBitmap(bmp) }
+            // Eski döngünün gecikmiş kareleri yeni döngünün zamanına karışmasın (prop sırası).
+            post { if (replayGen == gen) imageView.setImageBitmap(bmp) }
             val obs = per.process(Image.of(bmp), (i + k).toLong() * step)
-            post { onObservation(obs) }
+            post { if (replayGen == gen) onObservation(obs) }
             val due = (i + k + 1).toLong() * step
             val elapsed = SystemClock.elapsedRealtime() - t0
             if (elapsed < due) {

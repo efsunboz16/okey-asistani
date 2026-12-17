@@ -8,6 +8,7 @@ import { PermissionsAndroid, ScrollView, StyleSheet, Text, View, useWindowDimens
 import { tileName } from '../model/tiles';
 import { saveZones } from '../storage/files';
 import { ZONE_STEPS, addPoint, isComplete, newMarking, undoPoint, type Marking } from '../vision/calibration';
+import { panelHeight } from '../vision/frame';
 import { VisionPipeline } from '../vision/pipeline';
 import { parseReplayTruth, type ReplayInfo } from '../vision/replay';
 import { setupFrom, type SetupReading } from '../vision/table';
@@ -37,7 +38,8 @@ type Step = 'guide' | 'pick' | 'mark' | 'read';
 export function CameraSetupScreen({ savedZones, onRead, onCancel }: Props) {
   const { width } = useWindowDimensions();
   const w = width - 32;
-  const h = (w * 4) / 3;
+  const [frame, setFrame] = useState<{ w: number; h: number } | null>(null);
+  const h = panelHeight(w, frame);
   const [permitted, setPermitted] = useState<boolean | null>(null);
   const [step, setStep] = useState<Step>('guide');
   const [marking, setMarking] = useState<Marking>(() => newMarking());
@@ -77,6 +79,7 @@ export function CameraSetupScreen({ savedZones, onRead, onCancel }: Props) {
   }, []);
 
   function onObservation(o: NativeObservation) {
+    if (!frame || frame.w !== o.w || frame.h !== o.h) setFrame({ w: o.w, h: o.h });
     const p = pipeline;
     if (!p || step !== 'read') return;
     lastT.current = o.t;

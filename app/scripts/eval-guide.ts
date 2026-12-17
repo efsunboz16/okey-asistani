@@ -56,11 +56,20 @@ function rackAt(rt: RackTruth[], t: number): RackTruth {
   return [...rt].reverse().find((s) => s.t <= t) ?? rt[0];
 }
 
-/** Normalize kutunun merkezine yarım kutu boyundan yakın yuvadaki taş. */
+/** Normalize kutunun merkezine en yakın yuvadaki taş; yuva merkezi yarım kutu boyundan uzaksa null. */
 function slotTile(r: RackTruth, b: Box): number | null {
   const [cx, cy] = centerOf(b);
-  const s = r.slots.find(([sx, sy]) => Math.abs(sx - cx) < b[2] / 2 && Math.abs(sy - cy) < b[3] / 2);
-  return s ? s[2] : null;
+  let best: [number, number, number] | null = null;
+  let bestD = Infinity;
+  for (const s of r.slots) {
+    if (Math.abs(s[0] - cx) >= b[2] / 2 || Math.abs(s[1] - cy) >= b[3] / 2) continue;
+    const d = Math.hypot(s[0] - cx, s[1] - cy);
+    if (d < bestD) {
+      best = s;
+      bestD = d;
+    }
+  }
+  return best ? best[2] : null;
 }
 
 function evalGame(name: string, truth: Truth, lines: string[], answerMs: number | null): Counts {

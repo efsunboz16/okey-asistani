@@ -1,8 +1,9 @@
 // Istaka düzenleme önerisi (ADR 0012 §3): fiziksel sıradan motorun dizilimine giden en az taşıma.
 // Yerinde kalabilecek en uzun ortak alt dizi (LCS) dışındaki taşlar, hedefteki öncüllerinin sağına
-// taşınır. Okuma motorun eliyle belirgin uyuşmuyorsa öneri verilmez: yanlış taşı oynatmamak için.
+// taşınır. Okuma motorun eliyle tek taşta bile uyuşmuyorsa ya da bir taştan emin değilsek öneri
+// verilmez: yanlış okunmuş bir taş, okun yanlış fiziksel taşı göstermesine yol açar.
 
-import { multisetDiff, type Seen } from '../vision/table.ts';
+import { ASK_CONF, multisetDiff, type Seen } from '../vision/table.ts';
 
 export interface Move {
   track: number;
@@ -11,14 +12,17 @@ export interface Move {
   after: number | null;
 }
 
-/** Bu kadar taştan çok uyuşmazlıkta öneri yok. */
-const MAX_MISMATCH = 2;
-
-export function rackMoves(current: readonly Seen[], layout: readonly number[][], max = 3): Move[] {
+export function rackMoves(
+  current: readonly Seen[],
+  layout: readonly number[][],
+  asked: ReadonlySet<number> = new Set(),
+  max = 3,
+): Move[] {
   const target = layout.flat();
   const cur = current.map((s) => s.tile);
   const { added, removed } = multisetDiff(cur, target);
-  if (added.length + removed.length > MAX_MISMATCH) return [];
+  if (added.length + removed.length > 0) return [];
+  if (current.some((s) => s.conf < ASK_CONF || asked.has(s.track))) return [];
 
   // LCS tablosu: L[i][j] = cur[i:] ile target[j:] arasındaki en uzun ortak alt dizi.
   const n = cur.length;
@@ -51,7 +55,7 @@ export function rackMoves(current: readonly Seen[], layout: readonly number[][],
       continue;
     }
     const i = cur.findIndex((t, k) => t === target[j] && !usedCur.has(k));
-    if (i < 0) continue; // ıstakada görülmeyen taş (eksik okuma)
+    if (i < 0) continue; // çoklu kümeler eşit olduğu için olmaz; yine de güvenli
     usedCur.add(i);
     moves.push({ track: current[i].track, tile: cur[i], after: prevTrack });
     prevTrack = current[i].track;
