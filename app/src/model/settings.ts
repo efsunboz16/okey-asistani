@@ -1,5 +1,9 @@
 // Uygulama ayarları ve kayıtlı ayar dosyasının güvenli okunması (eski dosyalarda eksik alanlar).
 
+/** V3 arama bütçesi seçenekleri, ms (Faz 12). */
+export const BUDGETS = [200, 400, 1000] as const;
+export type Budget = (typeof BUDGETS)[number];
+
 export interface Settings {
   mode: 'v2' | 'v3';
   sound: boolean;
@@ -7,9 +11,11 @@ export interface Settings {
   largeText: boolean;
   /** Sıra bana geçince titreşim (Faz 11). */
   vibrate: boolean;
+  /** V3 arama bütçesi (Faz 12). */
+  budgetMs: Budget;
 }
 
-export const DEFAULT_SETTINGS: Settings = { mode: 'v2', sound: true, largeText: false, vibrate: true };
+export const DEFAULT_SETTINGS: Settings = { mode: 'v2', sound: true, largeText: false, vibrate: true, budgetMs: 400 };
 
 export function mergeSettings(raw: unknown): Settings {
   if (typeof raw !== 'object' || raw === null) return DEFAULT_SETTINGS;
@@ -20,5 +26,6 @@ export function mergeSettings(raw: unknown): Settings {
     sound: bool('sound'),
     largeText: bool('largeText'),
     vibrate: bool('vibrate'),
+    budgetMs: BUDGETS.find((b) => b === r.budgetMs) ?? DEFAULT_SETTINGS.budgetMs,
   };
 }

@@ -14,8 +14,13 @@ export const ENGINE_MODES: Record<EngineMode, { spec: string; budgetMs: number; 
   v3: { spec: 'enginev3', budgetMs: 400, threads: 4, label: 'Derin analiz (V3)' },
 };
 
-// mode verilmezse yalnız masa durumu kurulur (karar verilmez).
-export function analyzeTable(setup: Setup, events: readonly TableEvent[], mode?: EngineMode): AnalyzeResult {
+// mode verilmezse yalnız masa durumu kurulur (karar verilmez). budgetMs yalnız V3'ün bütçesini değiştirir.
+export function analyzeTable(
+  setup: Setup,
+  events: readonly TableEvent[],
+  mode?: EngineMode,
+  budgetMs?: number,
+): AnalyzeResult {
   const m = mode ? ENGINE_MODES[mode] : undefined;
   const json = OkeyEngine.analyze(
     setup.gosterge,
@@ -23,7 +28,7 @@ export function analyzeTable(setup: Setup, events: readonly TableEvent[], mode?:
     setup.hand,
     flattenEvents(events),
     m?.spec ?? '',
-    m?.budgetMs ?? 0,
+    mode === 'v3' && budgetMs !== undefined ? budgetMs : (m?.budgetMs ?? 0),
     m?.threads ?? 1,
   );
   return JSON.parse(json) as AnalyzeResult;
