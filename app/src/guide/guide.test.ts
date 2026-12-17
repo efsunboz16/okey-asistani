@@ -76,3 +76,11 @@ test('karardan talimat ve bant metni', () => {
     assert.equal(bannerText(g), text);
   }
 });
+
+test('sıra bendeyken motor hata verdiyse hata talimatı', () => {
+  const g = guideFor(state(), null, 'motor patladı');
+  assert.deepEqual(g, { kind: 'hata' });
+  assert.equal(bannerText(g), 'Öneri yok — motor hata verdi');
+  // Sıra başkasındaysa eski hata yok sayılır.
+  assert.deepEqual(guideFor(state({ turnSeat: 1 }), null, 'x'), { kind: 'bekle', seat: 1 });
+});
