@@ -33,6 +33,15 @@ export function tileName(tile: number): string {
   return `${COLOR_NAMES[colorOf(tile)]} ${numberOf(tile)}`;
 }
 
+// Soru eki sayının okunuşuna uyar: bir/iki/beş/yedi/sekiz → mi, üç/dört → mü,
+// dokuz/on → mu, altı → mı; 11–13 son kelimeye ("on bir", "on üç") bakar.
+const SUFFIX = ['', 'mi', 'mi', 'mü', 'mü', 'mi', 'mı', 'mi', 'mi', 'mu', 'mu', 'mi', 'mi', 'mü'];
+
+export function tileQuestion(tile: number): string {
+  const ek = isFake(tile) ? 'mi' : SUFFIX[numberOf(tile)];
+  return `Bu taş ${tileName(tile)} ${ek}?`;
+}
+
 // Cümle başı için: "Sarı 5", "Sahte okey".
 export function tileTitle(tile: number): string {
   const n = tileName(tile);

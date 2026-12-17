@@ -126,6 +126,11 @@ python -m vision.perception.observe --games 20 --seed 1 --workers 5 --threads 3 
 
 # Değerlendirme (app/ içinde): kaçan, yanlış, sessiz hata, kartlar, kurulum, gecikme -> <dizin>/eval.json
 node scripts/eval-events.ts ../vision/data/gamevideo-test
+
+# Faz 11: yönlendirme vurgusunun isabeti -> <dizin>/eval-guide.json
+# Önce ıstaka gerçeği (rack_truth) eski setlere eklenir; algı yeniden koşulmaz (depo kökünde):
+python -m vision.synth.racktruth vision/data/gamevideo-test --seed 1
+node scripts/eval-guide.ts ../vision/data/gamevideo-test   # app/ içinde
 ```
 
 - Her oyun dizininde `truth.json` (bölgeler, el, gösterge, gerçek olaylar), `obs.jsonl` (kare

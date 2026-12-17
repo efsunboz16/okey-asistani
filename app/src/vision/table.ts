@@ -6,7 +6,7 @@
 // her değişiklik olay üretmez; doğrulama kartı üretir.
 
 import { EV, type EventCode, SEAT_NAMES } from '../model/session.ts';
-import { NUM_TILE_TYPES, tileName } from '../model/tiles.ts';
+import { NUM_TILE_TYPES, tileName, tileQuestion } from '../model/tiles.ts';
 import type { Box } from './observation.ts';
 
 /** Kararlılık penceresi: durum bu kadar süre değişmeden ve elsiz kalmalı. */
@@ -380,7 +380,7 @@ export class TableGame {
     for (const x of [...rackTiles(s), ...s.piles.flat()]) {
       if (x.conf >= ASK_CONF || this.asked.has(x.track)) continue;
       this.asked.add(x.track);
-      cards.push({ kind: 'dusuk_guven', text: `Bu taş ${tileName(x.tile)} mı?`, tiles: [x.tile], track: x.track });
+      cards.push({ kind: 'dusuk_guven', text: tileQuestion(x.tile), tiles: [x.tile], track: x.track });
     }
     return cards;
   }

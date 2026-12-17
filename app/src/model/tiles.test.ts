@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FAKE_OKEY, colorOf, numberOf, okeyOf, sortTiles, tileId, tileName, tileTitle } from './tiles.ts';
+import { FAKE_OKEY, colorOf, numberOf, okeyOf, sortTiles, tileId, tileName, tileQuestion, tileTitle } from './tiles.ts';
 
 test('taş kodlaması motorla aynı: renk * 13 + (sayı - 1)', () => {
   assert.equal(tileId(0, 1), 0);
@@ -32,4 +32,14 @@ test('sıralama: renk, sonra sayı; sahte okey en sonda', () => {
     tileId(1, 2),
     FAKE_OKEY,
   ]);
+});
+
+test('soru eki sayının okunuşuna uyar: "2 mi", "3 mü", "9 mu", "6 mı"', () => {
+  assert.equal(tileQuestion(tileId(2, 2)), 'Bu taş siyah 2 mi?');
+  assert.equal(tileQuestion(tileId(0, 3)), 'Bu taş sarı 3 mü?');
+  assert.equal(tileQuestion(tileId(1, 9)), 'Bu taş mavi 9 mu?');
+  assert.equal(tileQuestion(tileId(3, 6)), 'Bu taş kırmızı 6 mı?');
+  assert.equal(tileQuestion(tileId(0, 10)), 'Bu taş sarı 10 mu?');
+  assert.equal(tileQuestion(tileId(0, 13)), 'Bu taş sarı 13 mü?');
+  assert.equal(tileQuestion(FAKE_OKEY), 'Bu taş sahte okey mi?');
 });

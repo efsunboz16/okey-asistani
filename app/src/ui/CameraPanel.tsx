@@ -8,7 +8,7 @@ import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { Guide } from '../guide/guide';
 import { type Move, rackMoves } from '../guide/rackMoves';
 import { type Target, targetsFor } from '../guide/targets';
-import { tileName } from '../model/tiles';
+import { tileQuestion } from '../model/tiles';
 import { correctionPath, saveCorrectionLabel, type ObservationLog } from '../storage/files';
 import type { VisionPipeline } from '../vision/pipeline';
 import type { ReviewQueue } from '../vision/review';
@@ -159,7 +159,7 @@ export function CameraPanel({ camera, okey, onEvents, guide, layout, myTurn }: P
         <View key={q.id} style={styles.question}>
           <View style={styles.row}>
             <TileView tile={q.tile} size="sm" okey={okey} />
-            <Text style={styles.qText}>{`Bu taş ${tileName(q.tile)} mı?`}</Text>
+            <Text style={styles.qText}>{tileQuestion(q.tile)}</Text>
           </View>
           {fixing === q.id ? (
             <TileGrid onPick={(t) => answer(q.id, t)} okey={okey} horizontalPadding={28} testIDPrefix="fix" />

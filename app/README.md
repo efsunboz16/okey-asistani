@@ -44,6 +44,28 @@ Kamera ile oyun (Faz 10, deneysel): ana ekrandan "Kamerayla oyna". CameraX öniz
 aynı modüldedir. Kamera bölgeleri `<belgeler>/masa-bolgeleri.json`, gözlem kayıtları
 `<belgeler>/kayitlar/<oturum>/`, düzeltmeler `<belgeler>/duzeltmeler/` altına yazılır.
 
+Yönlendirme (Faz 11, [ADR 0012](../docs/kararlar/0012-faz11-yonlendirme.md)): oyun ekranının
+üstünde tek satır talimat bandı; kamera panelinde atılacak/alınacak taşa vurgu, desteye ok,
+ıstakada numaralı taşıma işaretleri. Mantık `src/guide/` altında, Node testli. Ayarlarda büyük yazı
+ve titreşim.
+
+### Video tekrarı (taşsız deneme)
+
+Kamera yerine sentetik bir oyun videosu oynatılır; algı, takip ve yönlendirme canlıdaki gibi
+çalışır. Oyun klasörü `video.mp4` ve `truth.json` içermeli (`vision/data/gamevideo-test/oyun-…`,
+`--video` ile üretilenler). Telefona kopyalama:
+
+```sh
+D=/sdcard/Android/data/com.okeyasistani.app/files/tekrar
+adb shell mkdir -p $D
+adb push ../vision/data/gamevideo-test/oyun-01-000 $D/
+adb shell chmod -R a+rwX $D               # adb'nin açtığı klasörleri uygulama başka türlü okuyamıyor
+```
+
+Git Bash'te yolların çevrilmemesi için `MSYS_NO_PATHCONV=1` gerekir. Uygulamada: "Kamerayla oyna" →
+en altta "Video tekrarı" → oyunu seç → "Bu eli kullan" → "Oyunu başlat". Kamerayla oyunda olduğu
+gibi sorular cevaplanmazsa olaylar bekler ve vurgu çizilmez.
+
 Windows notu: Metro'yu `C:\…` yolundan başlatın. Sürücü harfi küçükken (`c:\…`) Metro bağlantılı
 yerel paketi (`okey-engine`) çözemiyor.
 

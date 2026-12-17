@@ -1,7 +1,7 @@
 # ADR 0012 — Faz 11 yönlendirme arayüzü
 
 - **Tarih:** 2026-12-16
-- **Durum:** Önerildi (kullanıcı onayı bekliyor).
+- **Durum:** Kabul edildi (2026-12-16). Uygulamada değişenler en altta ("Uygulamada netleşenler"). Rapor: [faz11.md](../raporlar/faz11.md).
 
 ## Bağlam ve amaç
 
@@ -214,3 +214,24 @@ Plandaki kriterler (5 kullanıcı, yanlış uygulama ≤ %2) gerçek takım gele
 - İkinci ekran.
 - 5 kullanıcıyla kabul ölçümü (takım gerekir).
 - iOS.
+
+## Uygulamada netleşenler
+
+Uygulama ve gözden geçirme sırasında verilen kararlar:
+
+- **Taşıma okları (§3):** okumada tek taş bile motorun durumuyla uyuşmazsa ok çizilmez (eşik ≤ 2
+  yerine 0). Düşük güvenli ya da sorulu taşta da ok yok. Tek yanlış okuma, okun yanlış fiziksel
+  taşı göstermesine yetiyordu.
+- **Istaka sayısı kapısı:** atış ve bitiş vurgusu ıstakada 15, alış ve çekiş vurgusu 14 taş
+  görülünce çizilir. Hamle yapılmış ama henüz kabul edilmemişse eski talimat, aynı taşın ikinci
+  kopyasını göstermez.
+- **Olay bekleme kapısı:** onay bekleyen olay varken oyun durumu eskidir; vurgu ve oklar çizilmez.
+  Bu yüzden kullanıcı soruları cevaplamazsa vurgu çıkmaz (rapor, bulgu 1).
+- **Alış vurgusu** da güven ve soru kapısına tabi; ADR yalnız atış için söylüyordu.
+- **Ekrandaki ıstaka okları:** `Rack` yerine yeni `PhysicalRack`; fiziksel sırada numaralı taşlar
+  ve hedef yerde "↓n" işareti.
+- **Vurgu yalnız elsiz karelerde güncellenir** (titreme olmasın).
+- **Tekrar videosu** kurulumda oyunun başladığı karede durur; oyun ekranında oradan sürer. Tekrarda
+  gözlem günlüğü tutulmaz.
+- **Ölçüm (§5):** el bir karede kaçırılabildiği için 300 ms pay; en yakın yuva eşleşmesi; iki
+  kullanıcı varsayımı (cevapsız, 3 sn'de cevaplı); sorular ve olaylar `ReviewQueue`'dan geçer.

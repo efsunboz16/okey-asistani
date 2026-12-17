@@ -5,7 +5,9 @@
 // Her benim atışımdan önce, el atış için kadraja girmeden hemen önceki karede, uygulamanın
 // targetsFor işlevi atılacak taşı nerede vurgulardı? Vurgulanan kutunun merkezi, o anda gerçekten
 // o taşı taşıyan bir ıstaka yuvasının merkezine yarım taş boyundan yakınsa isabettir.
-// Vurgu bilerek çizilmediyse (düşük güven, soru bekliyor, taş görünmüyor) çekimser sayılır.
+// Vurgu bilerek çizilmediyse (düşük güven, soru bekliyor, olay onay bekliyor, taş görünmüyor)
+// çekimser sayılır. Sorular ve bekleyen olaylar uygulamadaki gibi ReviewQueue'dan geçer:
+// onay bekleyen olay varken oyun durumu eski olduğundan uygulama hiç vurgu çizmez.
 //
 // İki kullanıcı varsayımıyla ölçülür:
 //   - cevapsız: doğrulama sorularını hiç cevaplamıyor (en kötü durum),
@@ -20,6 +22,7 @@ import { EV } from '../src/model/session.ts';
 import { type Box, centerOf } from '../src/vision/observation.ts';
 import type { Observation } from '../src/vision/observation.ts';
 import { VisionPipeline } from '../src/vision/pipeline.ts';
+import { ReviewQueue } from '../src/vision/review.ts';
 import type { Snapshot } from '../src/vision/table.ts';
 import type { Zones } from '../src/vision/zones.ts';
 
@@ -76,11 +79,13 @@ function evalGame(name: string, truth: Truth, lines: string[], answerMs: number 
   const rt = truth.rack_truth!;
   const discards = truth.events.filter((e) => e.seat === 0 && e.type === EV.DISCARD);
   const p = new VisionPipeline(truth.zones);
-  const asked = new Map<number, number>(); // iz → sorunun zamanı
+  const review = new ReviewQueue();
+  const seenAt = new Map<number, number>(); // soru id → ilk görüldüğü an
   const c: Counts = { hit: 0, wrong: 0, abstain: 0, reasons: {}, wrongs: [] };
   let started = false;
-  let calm: { t: number; snap: Snapshot } | null = null; // son elsiz kare
-  let preHand: { t: number; snap: Snapshot } | null = null; // el girmeden önceki son elsiz kare
+  type Calm = { t: number; snap: Snapshot; asked: Set<number>; waiting: number };
+  let calm: Calm | null = null; // son elsiz kare
+  let preHand: Calm | null = null; // el girmeden önceki son elsiz kare
   let wasHand = false;
   let next = 0;
   for (const line of lines) {
@@ -90,32 +95,40 @@ function evalGame(name: string, truth: Truth, lines: string[], answerMs: number 
       p.start(truth.starting_seat, truth.hand);
       started = true;
     }
-    for (const card of r.cards) {
-      if (card.kind === 'dusuk_guven' && card.track !== undefined && !asked.has(card.track)) asked.set(card.track, o.t);
-    }
+    if (r.accepted || r.events.length || r.cards.length) review.push(r);
+    for (const q of review.questions) if (!seenAt.has(q.id)) seenAt.set(q.id, o.t);
     if (answerMs !== null) {
-      for (const [track, t] of asked) {
-        if (o.t - t < answerMs) continue;
-        asked.delete(track);
-        const tr = p.tracker.tracks.find((x) => x.id === track);
-        if (!tr) continue;
-        const b = tr.box;
-        const tile = slotTile(rackAt(rt, o.t), [b[0] / o.w, b[1] / o.h, b[2] / o.w, b[3] / o.h]);
-        if (tile !== null) p.tracker.correct(track, tile);
+      // CameraPanel.answer ile aynı: doğruysa okuma sabitlenir, yanlışsa durum ve iz düzeltilir.
+      for (const q of [...review.questions]) {
+        if (o.t - seenAt.get(q.id)! < answerMs) continue;
+        const tr = q.track === undefined ? undefined : p.tracker.tracks.find((x) => x.id === q.track);
+        const b = tr?.box;
+        const real = b ? slotTile(rackAt(rt, o.t), [b[0] / o.w, b[1] / o.h, b[2] / o.w, b[3] / o.h]) : null;
+        const res = review.answer(q.id, real);
+        if (res.retag) {
+          p.game?.retag(res.retag.old, res.retag.tile);
+          if (tr) p.tracker.correct(tr.id, res.retag.tile);
+        } else if (tr) p.tracker.correct(tr.id, q.tile);
       }
     }
-    if (!o.el) calm = { t: o.t, snap: p.snapshot() };
+    if (!o.el) calm = { t: o.t, snap: p.snapshot(), asked: review.askedTracks(), waiting: review.waiting.length };
     if (o.el && !wasHand) preHand = calm;
     wasHand = o.el;
     while (next < discards.length && o.t >= discards[next].t) {
       const e = discards[next++];
       if (!started || !preHand) continue;
       const pre = preHand;
-      const tg = targetsFor({ kind: 'at', tile: e.tile }, pre.snap, truth.zones, new Set(asked.keys()));
+      const tg = pre.waiting ? [] : targetsFor({ kind: 'at', tile: e.tile }, pre.snap, truth.zones, pre.asked);
       if (tg.length === 0 || tg[0].kind !== 'at') {
         c.abstain++;
         const same = [...pre.snap.rack[0], ...pre.snap.rack[1]].filter((x) => x.tile === e.tile);
-        const why = same.length === 0 ? 'görünmüyor' : same.every((x) => asked.has(x.track)) ? 'soru' : 'düşük güven';
+        const why = pre.waiting
+          ? 'olay bekliyor'
+          : same.length === 0
+            ? 'görünmüyor'
+            : same.every((x) => pre.asked.has(x.track))
+              ? 'soru'
+              : 'düşük güven';
         c.reasons[why] = (c.reasons[why] ?? 0) + 1;
         continue;
       }
