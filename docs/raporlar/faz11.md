@@ -1,6 +1,6 @@
 # Faz 11 raporu — Yönlendirme arayüzü
 
-- **Tarih:** 2026-12-17
+- **Tarih:** 2026-12-17 (düzeltme: 2026-12-18, en altta)
 - **Kararlar:** [ADR 0012](../kararlar/0012-faz11-yonlendirme.md)
 - **Plan:** [docs/superpowers/plans/2026-12-16-faz11-yonlendirme.md](../superpowers/plans/2026-12-16-faz11-yonlendirme.md)
 - **Kullanım:** [app/README.md](../../app/README.md) ("Video tekrarı"),
@@ -16,9 +16,9 @@ yüzden ADR 0012 §5'teki ölçülebilir vekiller kullanıldı.
 | 5 kullanıcı oyunu tamamlar, yanlış uygulama ≤ %2 | ölçüm | yapılmadı (takım yok) | ⏳ |
 | Vekil: yanlış vurgu (sentetik test seti, 133 atış) | ≤ %2 | **%0** (iki kullanıcı varsayımında da) | ✅ |
 | Telefonda video tekrarı: çökme yok | 0 çökme | 2 videonun ikisi de sonuna kadar oynadı, çökme 0 | ✅ |
-| Telefonda tekrar: bant görünür | evet | bant sırayı izledi ("Bekle — sıra Sağ'da", "… Karşı'da") | ✅ |
+| Telefonda tekrar: bant görünür | evet | göründü; olaylar beklemeye başlayınca eski durumda kaldı (bulgu 1) | ✅ |
 | Telefonda tekrar: vurgular görünür | evet | **görülmedi**: sorular cevaplanmadığı için olaylar bekledi, vurgu kapısı kapalı kaldı (aşağıda) | ❌ |
-| Telefonda kare işleme süresi | kaydedilir | **~158 ms/kare** (1.006 kare 159 sn; video çözme dahil) | ✅ |
+| Telefonda kare işleme süresi | kaydedilir | ölçülmedi (düzeltmeye bakın) | ❌ |
 
 Özet:
 - Uygulama yanlış taşı hiç vurgulamadı: 133 atışın hiçbirinde vurgu yanlış taşa düşmedi. Emin
@@ -93,7 +93,7 @@ Test setinde çekimserliğin nedenleri:
 | Video | Süre | Sonuç |
 |---|---|---|
 | `oyun-01-000` | ~2 dk | Okuma doğru (15 taş, gösterge kırmızı 2). Başlayan "Ben" önceden seçili geldi. Bant ve çipler doğru. Kutular kareye oturdu. Video sonuna kadar oynadı. 4 soruya "Doğru" dendi. |
-| `oyun-01-001` | 159 sn | 1.006 kare, ~158 ms/kare. Çökme yok. Video sonunda 6 soru, 71 olay bekliyordu. |
+| `oyun-01-001` | 159 sn | Çökme yok. Video sonunda 6 soru, 71 olay bekliyordu. |
 
 ## Bulgular
 
@@ -102,15 +102,17 @@ Test setinde çekimserliğin nedenleri:
      diye arkasındaki olaylar da bekler.
    - Olay beklerken oyun durumu eskidir. Faz 11 bu durumda yanlış taşı göstermemek için vurgu
      çizmez; bant da eski sırada kalır.
-   - Telefonda iki videoda da bu oldu: bant "Bekle — sıra Karşı'da"da kaldı, video sonunda 68 ve
-     71 olay bekliyordu.
+   - Telefonda iki videoda da bu oldu; video sonunda 68 ve 71 olay bekliyordu. İlkinde bant "Bekle —
+     sıra Karşı'da"da kaldı.
+   - İkincisinde bant "Siyah 10 at" diyordu. Olay beklerken vurgu gizleniyor ama **bant eski duruma
+     göre hamle söylemeye devam ediyor**; bu yanıltıcı ve henüz düzeltilmedi.
    - İlk ölçüm betiği bu kapıyı modellemiyordu ve cevapsız kullanıcıda %82,7 isabet gösteriyordu.
      Betik düzeltildi; gerçekçi sayı %38,4.
    - **Sonuç:** kamerayla oyunda kullanıcı soruları cevaplamak zorunda. Soru sayısını düşürmek
      (daha iyi sınıflandırıcı, Faz 8 gerçek veri) yönlendirmenin de önündeki ana iş.
-2. **Sorular sık ve bazıları yanlış tahmin.** `oyun-01-000`'da bir dakikada 9 soru birikti. Bazıları
-   ıstakada olmayan bir taşı soruyordu (ör. "siyah 10" — sarı 10'un yanlış okuması). Bu durumlar
-   için "Düzelt" var; yine de kullanıcıya yük.
+2. **Sorular sık ve bazıları yanlış tahmin.** `oyun-01-000`'da bir dakikada 9 soru birikti. Biri "siyah 10"
+   idi; o sırada ıstakada siyah 10 yoktu. Hangi taşın okunduğu incelenmedi. Yanlış okumalar için
+   "Düzelt" var; yine de kullanıcıya yük.
 3. **Soru eki düzeltildi.** "Bu taş siyah 2 mı?" yerine sayının okunuşuna göre "2 mi", "3 mü",
    "9 mu", "6 mı" (`tileQuestion`). Faz 10'dan kalmaydı.
 4. **adb ile kopyalanan tekrar klasörlerini uygulama göremiyordu.**
@@ -119,14 +121,15 @@ Test setinde çekimserliğin nedenleri:
    - Kopyaladıktan sonra `chmod -R a+rwX` gerekiyor. README'ye yazıldı.
 5. **Kurulum ekranında "Video tekrarı" düğmesi kaydırmadan görünmüyor.** Küçük, açık bırakıldı.
 6. **Yerel denetimde bir Python testi düşüyor:** `test_svgfaces.py::test_edge_renders_…`.
-   - Edge başsız modda ekran görüntüsü üretmiyor; bilgisayarda Edge 158'den 159'a güncelleniyor.
+   - Edge başsız modda ekran görüntüsü üretmiyor. Olası neden yarım kalmış Edge güncellemesi (158 ve
+     159 birlikte kurulu); doğrulanmadı.
    - Kod Faz 8'den beri değişmedi. CI'da Edge olmadığı için test orada atlanır.
    - Diğer 444 test geçti.
 
 ## Gözden geçirme
 
-Bütün dal bir kez bağımsız gözden geçirildi (opus). Önemli bulunanlar düzeltildi; her birine önce
-başarısız olan bir test yazıldı.
+Bütün dal bir kez bağımsız gözden geçirildi (opus). Önemli bulunanlar düzeltildi. #4 (Kotlin) ve #10
+(arayüz) için birim testi yok.
 
 | # | Bulgu | Sonuç |
 |---|---|---|
@@ -151,4 +154,13 @@ Ertelenen küçükler:
   Masaüstü ölçümü (cevaplı, %88,7) bu yolu kapsıyor.
 - Karşı oyuncunun eli dedektörde görünmüyor (Faz 10 bulgusu). Hâlâ açık.
 - İkinci ekran ve iOS ertelendi (ADR 0012).
-- Telefonda kare süresi ~158 ms. Faz 9 hedefi 60 ms.
+- Telefonda kare süresi bu fazda ölçülmedi. Son ölçüm Faz 9'dan: ~148 ms, hedef 60 ms.
+- **Video tekrarında okuma bazen boş kalıyor.** 2026-12-17 akşamı aynı telefonda üç denemede ıstaka
+  "0 taş" okundu; aynı gün önceki iki deneme çalışmıştı. Nedeni bulunmadı.
+
+## Düzeltme (2026-12-18)
+
+Raporun ilk hâlinde iki yanlış vardı:
+- "~158 ms/kare" işlem süresi değildi. Tekrar, videoyu gerçek hızında oynatır ve yetişemezse kare
+  atlar. 159 sn, videonun kendi uzunluğunu (152 sn) gösteriyor.
+- İkinci videoda bandın "Bekle"de kaldığı yazıyordu; ekran görüntüsünde "Siyah 10 at" var.
