@@ -12,7 +12,8 @@ verir ve sesli okur.
 | Yol | İçerik |
 |---|---|
 | `App.tsx` | Ekran geçişleri, ayarlar, oturumun kaydı |
-| `src/engine/` | Yerel `analyze` çağrısının sarmalayıcısı ve JSON türleri |
+| `src/engine/` | Yerel motor çağrılarının sarmalayıcısı ve JSON türleri. Karar arka planda hesaplanır; `runner.ts` aynı anda tek hesap çalıştırır ([ADR 0013](../docs/kararlar/0013-faz12-motor-arka-planda.md)) |
+| `src/guide/` | Saf TypeScript yönlendirme: bant metni, vurgu hedefi, ıstaka taşımaları (Faz 11) |
 | `src/model/` | Saf TypeScript: taş kodlaması, oturum (olay günlüğü), Türkçe metinler. Testleri `*.test.ts` |
 | `src/storage/` | `expo-file-system` ile oyun günlükleri (`<belgeler>/oyunlar/<id>.json`), ayarlar, kamera bölgeleri, gözlem kayıtları ve düzeltmeler |
 | `src/vision/` | Saf TypeScript kamera takibi (Faz 10): bölgeler, iz takibi, olay çıkarımı, sorular |
@@ -46,8 +47,8 @@ aynı modüldedir. Kamera bölgeleri `<belgeler>/masa-bolgeleri.json`, gözlem k
 
 Yönlendirme (Faz 11, [ADR 0012](../docs/kararlar/0012-faz11-yonlendirme.md)): oyun ekranının
 üstünde tek satır talimat bandı; kamera panelinde atılacak/alınacak taşa vurgu, desteye ok,
-ıstakada numaralı taşıma işaretleri. Mantık `src/guide/` altında, Node testli. Ayarlarda büyük yazı
-ve titreşim.
+ıstakada numaralı taşıma işaretleri. Mantık `src/guide/` altında, Node testli. Ayarlarda büyük yazı,
+titreşim ve derin analiz açıkken arama süresi (0,2 / 0,4 / 1 sn).
 
 ### Video tekrarı (taşsız deneme)
 
@@ -63,8 +64,8 @@ adb shell chmod -R a+rwX $D               # adb'nin açtığı klasörleri uygul
 ```
 
 Git Bash'te yolların çevrilmemesi için `MSYS_NO_PATHCONV=1` gerekir. Uygulamada: "Kamerayla oyna" →
-en altta "Video tekrarı" → oyunu seç → "Bu eli kullan" → "Oyunu başlat". Kamerayla oyunda olduğu
-gibi sorular cevaplanmazsa olaylar bekler ve vurgu çizilmez.
+"Video tekrarı" → oyunu seç → "Bu eli kullan" → "Oyunu başlat". Kamerayla oyunda olduğu
+gibi sorular cevaplanmazsa olaylar bekler; bu sırada öneri ve vurgu çıkmaz.
 
 Windows notu: Metro'yu `C:\…` yolundan başlatın. Sürücü harfi küçükken (`c:\…`) Metro bağlantılı
 yerel paketi (`okey-engine`) çözemiyor.
@@ -74,7 +75,7 @@ yerel paketi (`okey-engine`) çözemiyor.
 ```sh
 npm run lint
 npm run typecheck
-npm test                 # src/model ve src/vision testleri, Node'un yerleşik test koşucusu (Node ≥ 22.18)
+npm test                 # src/ altındaki *.test.ts, Node'un yerleşik test koşucusu (Node ≥ 22.18)
 ```
 
 ## iOS

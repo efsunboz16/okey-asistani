@@ -43,6 +43,8 @@ export type NativeObservation = {
   tiles: { b: [number, number, number, number]; s: number; r: number; c: number }[];
   /** Dedektör bu karede çalıştı mı (değişmeyen karede önceki gözlem tekrarlanır). */
   run: boolean;
+  /** Video tekrarından geldi (canlı kamerada alan yok). */
+  replay?: boolean;
   ms: number;
 };
 

@@ -164,3 +164,7 @@ Raporun ilk hâlinde iki yanlış vardı:
 - "~158 ms/kare" işlem süresi değildi. Tekrar, videoyu gerçek hızında oynatır ve yetişemezse kare
   atlar. 159 sn, videonun kendi uzunluğunu (152 sn) gösteriyor.
 - İkinci videoda bandın "Bekle"de kaldığı yazıyordu; ekran görüntüsünde "Siyah 10 at" var.
+
+Faz 12'de giderilenler ([rapor](faz12.md)): yanıltıcı bant (bulgu 1), "Video tekrarı" düğmesinin yeri
+(bulgu 5), ertelenen #7 ve #8. "0 taş" okumasının olası nedeni de giderildi, telefonda doğrulanmadı.
+Vurgu emülatörde görüldü. Bulgu 6'daki Python testi artık geçiyor.

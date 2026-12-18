@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from './theme';
 
-type Kind = 'primary' | 'secondary' | 'ghost' | 'danger';
+type Kind = 'primary' | 'secondary' | 'ghost' | 'ghostLight' | 'danger';
 
 interface Props {
   title: string;
@@ -32,7 +32,7 @@ export function Button({ title, onPress, kind = 'secondary', disabled, right, te
       ]}
     >
       <View style={styles.inner}>
-        <Text style={[styles.text, big && styles.bigText, kind === 'primary' || kind === 'danger' ? styles.light : null]}>
+        <Text style={[styles.text, big && styles.bigText, kind === 'primary' || kind === 'danger' || kind === 'ghostLight' ? styles.light : null]}>
           {title}
         </Text>
         {right}
@@ -55,6 +55,7 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: colors.accent },
   secondary: { backgroundColor: colors.card, borderColor: colors.line },
   ghost: { backgroundColor: 'transparent' },
+  ghostLight: { backgroundColor: 'transparent' }, // koyu zeminde
   danger: { backgroundColor: colors.danger },
   disabled: { opacity: 0.4 },
   pressed: { opacity: 0.7 },

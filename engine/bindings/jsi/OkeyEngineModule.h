@@ -5,6 +5,7 @@
 // facebook::react::OkeyEngineModule) ve kaydı kModuleName ile yapar.
 
 #include <OkeyEngineSpecJSI.h>
+#include <react/bridging/Promise.h>
 
 #include <memory>
 #include <string>
@@ -23,6 +24,9 @@ class OkeyEngineModule : public NativeOkeyEngineCxxSpec<OkeyEngineModule> {
   // Dönüş okey::analyze_table_json'un JSON metni.
   std::string analyze(jsi::Runtime& rt, int gosterge, int startingSeat, jsi::Array hand, jsi::Array events,
                       std::string engine, double budgetMs, int threads);
+  // Faz 12 (ADR 0013): analyze ile aynı, hesap ayrı iş parçacığında. Geçersiz girdi hemen hata atar.
+  AsyncPromise<std::string> analyzeAsync(jsi::Runtime& rt, int gosterge, int startingSeat, jsi::Array hand,
+                                         jsi::Array events, std::string engine, double budgetMs, int threads);
 };
 
 }  // namespace facebook::react

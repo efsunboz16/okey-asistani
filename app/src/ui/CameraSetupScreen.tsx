@@ -10,7 +10,7 @@ import { saveZones } from '../storage/files';
 import { ZONE_STEPS, addPoint, isComplete, newMarking, undoPoint, type Marking } from '../vision/calibration';
 import { panelHeight } from '../vision/frame';
 import { VisionPipeline } from '../vision/pipeline';
-import { parseReplayTruth, type ReplayInfo } from '../vision/replay';
+import { fromActiveSource, parseReplayTruth, type ReplayInfo } from '../vision/replay';
 import { setupFrom, type SetupReading } from '../vision/table';
 import type { Zones } from '../vision/zones';
 import { Button } from './Button';
@@ -79,6 +79,7 @@ export function CameraSetupScreen({ savedZones, onRead, onCancel }: Props) {
   }, []);
 
   function onObservation(o: NativeObservation) {
+    if (!fromActiveSource(o, replay !== null)) return;
     if (!frame || frame.w !== o.w || frame.h !== o.h) setFrame({ w: o.w, h: o.h });
     const p = pipeline;
     if (!p || step !== 'read') return;
@@ -117,6 +118,10 @@ export function CameraSetupScreen({ savedZones, onRead, onCancel }: Props) {
         <Text style={styles.title}>Kamerayla oyna</Text>
         <Button title="Vazgeç" kind="ghost" onPress={onCancel} testID="camera-cancel" />
       </View>
+
+      {step === 'guide' ? (
+        <Button title="Video tekrarı (taşsız deneme)" onPress={openReplays} testID="replay" />
+      ) : null}
 
       {step === 'guide' ? (
         <View style={styles.card}>
@@ -167,7 +172,6 @@ export function CameraSetupScreen({ savedZones, onRead, onCancel }: Props) {
           {savedZones ? (
             <Button title="Kayıtlı bölgeleri kullan" onPress={() => setStep('read')} testID="use-saved-zones" />
           ) : null}
-          <Button title="Video tekrarı (taşsız deneme)" onPress={openReplays} testID="replay" />
         </>
       ) : null}
 
@@ -184,7 +188,7 @@ export function CameraSetupScreen({ savedZones, onRead, onCancel }: Props) {
           ) : replays.length === 0 ? (
             <Text style={styles.text}>
               Telefonda tekrar videosu yok. Bilgisayardan kopyala: adb push &lt;oyun klasörü&gt;
-              /sdcard/Android/data/com.okeyasistani.app/files/tekrar/
+              /sdcard/Android/data/com.okeyasistani.app/files/tekrar/ (izin adımı app/README.md&apos;de)
             </Text>
           ) : (
             replays.map((e) => (

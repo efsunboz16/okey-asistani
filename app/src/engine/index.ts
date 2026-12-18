@@ -14,22 +14,36 @@ export const ENGINE_MODES: Record<EngineMode, { spec: string; budgetMs: number; 
   v3: { spec: 'enginev3', budgetMs: 400, threads: 4, label: 'Derin analiz (V3)' },
 };
 
-// mode verilmezse yalnız masa durumu kurulur (karar verilmez). budgetMs yalnız V3'ün bütçesini değiştirir.
-export function analyzeTable(
-  setup: Setup,
-  events: readonly TableEvent[],
-  mode?: EngineMode,
-  budgetMs?: number,
-): AnalyzeResult {
-  const m = mode ? ENGINE_MODES[mode] : undefined;
+// Yalnız masa durumunu kurar (karar verilmez); hızlıdır, eşzamanlı çalışır.
+export function analyzeTable(setup: Setup, events: readonly TableEvent[]): AnalyzeResult {
   const json = OkeyEngine.analyze(
     setup.gosterge,
     setup.startingSeat,
     setup.hand,
     flattenEvents(events),
-    m?.spec ?? '',
-    mode === 'v3' && budgetMs !== undefined ? budgetMs : (m?.budgetMs ?? 0),
-    m?.threads ?? 1,
+    '',
+    0,
+    1,
+  );
+  return JSON.parse(json) as AnalyzeResult;
+}
+
+// Karar hesabı ayrı iş parçacığında (ADR 0013). budgetMs yalnız V3'ün arama süresidir.
+export async function decideTable(
+  setup: Setup,
+  events: readonly TableEvent[],
+  mode: EngineMode,
+  budgetMs: number,
+): Promise<AnalyzeResult> {
+  const m = ENGINE_MODES[mode];
+  const json = await OkeyEngine.analyzeAsync(
+    setup.gosterge,
+    setup.startingSeat,
+    setup.hand,
+    flattenEvents(events),
+    m.spec,
+    mode === 'v3' ? budgetMs : m.budgetMs,
+    m.threads,
   );
   return JSON.parse(json) as AnalyzeResult;
 }

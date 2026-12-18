@@ -47,3 +47,12 @@ export function parseReplayTruth(text: string, name: string): ReplayInfo {
     startT: typeof r.start_t === 'number' ? r.start_t : 0,
   };
 }
+
+/**
+ * Gözlem seçili kaynaktan mı? Kaynak değişirken eski kaynağın bir karesi geç gelebilir. Canlı karenin
+ * zamanı (saat, ms) videonunkinden çok büyüktür; kabul edilirse okuma ekranı bir
+ * daha yenilenmez.
+ */
+export function fromActiveSource(o: { replay?: boolean }, replaying: boolean): boolean {
+  return (o.replay ?? false) === replaying;
+}

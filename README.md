@@ -4,12 +4,12 @@ Okey oynarken hangi hamleyi yapman gerektiğini söyleyen Android uygulaması. T
 girersin ya da telefonun kamerası okur. Uygulama her turda ne yapacağını ekranda ve sesle söyler:
 ortadan çek, soldakini al, şu taşı at, bitir.
 
-| 1. Kamera ıstakayı okur | 2. Eli kontrol edersin | 3. Uygulama masayı izler | 4. Hamleni söyler |
+| 1. Kamera ıstakayı okur | 2. Eli kontrol edersin | 3. Atacağın taşı gösterir | 4. Nedenini açıklar |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/gorseller/1-kamera-okuma.png" width="200" alt="Kamera görüntüsünde ıstaka, deste ve atık bölgeleri; altında okunan 15 taş"> | <img src="docs/gorseller/2-kurulum.png" width="200" alt="Yeni oyun ekranı: gösterge, başlayan oyuncu ve ıstaka"> | <img src="docs/gorseller/3-oyun-kamera.png" width="200" alt="Oyun ekranı: sıra bandı, kamera görüntüsü ve emin olunmayan taş için soru"> | <img src="docs/gorseller/4-karar.png" width="200" alt="Öneri kartı: Kırmızı 8 at, gerekçesi ve önerilen ıstaka dizilimi"> |
+| <img src="docs/gorseller/1-kamera-okuma.png" width="200" alt="Kamera görüntüsünde ıstaka, deste ve atık bölgeleri; altında okunan 15 taş"> | <img src="docs/gorseller/2-kurulum.png" width="200" alt="Yeni oyun ekranı: gösterge, başlayan oyuncu ve ıstaka"> | <img src="docs/gorseller/3-oyun-kamera.png" width="200" alt="Oyun ekranı: Kırmızı 13 at bandı ve ıstakada kırmızı çerçeveyle gösterilen taş"> | <img src="docs/gorseller/4-karar.png" width="200" alt="Öneri kartı: Kırmızı 8 at, gerekçesi ve önerilen ıstaka dizilimi"> |
 
-<sub>İlk üç ekran telefonda, bilgisayarda çizilmiş bir oyun videosuyla alındı. Dördüncüsü taşların
-elle girildiği bir oyundan (emülatör, Faz 7 sürümü).</sub>
+<sub>İlk üç ekran bilgisayarda çizilmiş bir oyun videosuyla alındı (ilk ikisi telefonda, üçüncüsü
+emülatörde). Dördüncüsü taşların elle girildiği bir oyundan (emülatör, Faz 7 sürümü).</sub>
 
 ## Ne durumda?
 
@@ -75,7 +75,7 @@ fotoğraflarıyla eğitildi. Çizilmiş sahnelerden örnekler:
 ### Kamerayla oynarken bilmen gerekenler
 
 - **Soruları cevapla.** Uygulama emin olmadığı taşı sorar ve cevap gelene kadar oyunu ilerletmez.
-  Bu sırada üstteki talimat eski duruma ait olabilir.
+  Bu sırada öneri vermez, üstte "Önce aşağıdaki soruyu cevapla" yazar.
 - **Telefonu oynatma.** Telefon kayarsa masa bölgelerini yeniden işaretlemen gerekir.
 - **Karşı oyuncunun eli çoğu zaman görülmüyor.** Bu yüzden onun hamleleri daha sık karışabilir.
 
@@ -117,7 +117,7 @@ Proje 12 faza bölündü. Her fazın ölçümleri ve tutmayan hedefleri raporund
 | 9 | Taş tanıma modelleri | 4 hedefin 1'i tuttu · [rapor](docs/raporlar/faz9.md) |
 | 10 | Kamerayla oyun takibi | Çalışıyor, hata hedefleri tutmadı · [rapor](docs/raporlar/faz10.md) |
 | 11 | Yönlendirme arayüzü | Yapay oyunlarda yanlış vurgu yok · [rapor](docs/raporlar/faz11.md) |
-| 12 | Kapanış | Sürüyor · [karar](docs/kararlar/0013-faz12-motor-arka-planda.md) |
+| 12 | Kapanış | Derin analiz sırasında arayüz donmuyor (emülatör) · [rapor](docs/raporlar/faz12.md) |
 
 ## Depo yapısı
 

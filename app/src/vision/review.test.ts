@@ -79,3 +79,12 @@ test('askedTracks cevaplanmamış soruların izleri', () => {
   q.answer(q.questions[0].id, null);
   assert.deepEqual([...q.askedTracks()], [8]);
 });
+
+test('dropWaiting bekleyen olayları siler, soruları bırakır', () => {
+  const q = new ReviewQueue();
+  q.push({ events: [{ type: 3, seat: 1, tile: 5 }], cards: [ask(5, 1)] });
+  assert.equal(q.waiting.length, 1);
+  q.dropWaiting();
+  assert.equal(q.waiting.length, 0);
+  assert.deepEqual(q.answer(q.questions[0].id, null), { ready: [] });
+});

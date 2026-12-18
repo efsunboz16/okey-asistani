@@ -13,7 +13,8 @@ export type Guide =
   | { kind: 'bitir'; tile: number; okey: boolean }
   | { kind: 'goster' }
   | { kind: 'bitti' }
-  | { kind: 'hata' };
+  | { kind: 'hata' }
+  | { kind: 'cevapla' };
 
 export type GuideTone = 'gri' | 'mavi' | 'yesil' | 'kirmizi' | 'altin';
 
@@ -26,11 +27,21 @@ export const GUIDE_TONE: Record<Guide['kind'], GuideTone> = {
   goster: 'altin',
   bitti: 'gri',
   hata: 'kirmizi',
+  cevapla: 'altin',
 };
 
-/** Karar henüz yoksa (motor hesaplıyor) null. Motor hata verdiyse (error) 'hata'. */
-export function guideFor(state: TableState, decision: EngineDecision | null, error?: string | null): Guide | null {
+/**
+ * Karar henüz yoksa (motor hesaplıyor) null. Motor hata verdiyse (error) 'hata'.
+ * ``waiting``: onay bekleyen kamera olayı sayısı. Varsa masa durumu eskidir; hamle söylenmez.
+ */
+export function guideFor(
+  state: TableState,
+  decision: EngineDecision | null,
+  error?: string | null,
+  waiting = 0,
+): Guide | null {
   if (state.outcome !== 'devam' || state.phase === 'finished') return { kind: 'bitti' };
+  if (waiting > 0) return { kind: 'cevapla' };
   if (state.turnSeat !== ME) return { kind: 'bekle', seat: state.turnSeat };
   if (!decision) return error ? { kind: 'hata' } : null;
   const { type, tile } = decision.action;
@@ -67,5 +78,7 @@ export function bannerText(g: Guide | null): string {
       return 'Oyun bitti';
     case 'hata':
       return 'Öneri yok — motor hata verdi';
+    case 'cevapla':
+      return 'Önce aşağıdaki soruyu cevapla';
   }
 }

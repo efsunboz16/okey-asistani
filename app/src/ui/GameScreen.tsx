@@ -8,8 +8,9 @@ import * as Speech from 'expo-speech';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, Vibration, View } from 'react-native';
 
-import { ENGINE_MODES, analyzeTable } from '../engine';
-import type { EngineDecision, TableState } from '../engine/types';
+import { ENGINE_MODES, analyzeTable, decideTable } from '../engine';
+import { DecisionRunner, LagProbe, type Delivery } from '../engine/runner';
+import type { AnalyzeResult, EngineDecision, TableState } from '../engine/types';
 import { guideFor } from '../guide/guide';
 import { actionText, alternativeText, eventText, reasonText, searchNote, speechText } from '../model/explain';
 import {
@@ -17,6 +18,7 @@ import {
   ME,
   SEAT_NAMES,
   adviceStats,
+  flattenEvents,
   recordAdvice,
   undo,
   withEvent,
@@ -47,7 +49,7 @@ interface Props {
 }
 
 interface Advice {
-  n: number; // hangi olay sayısı için
+  key: string; // hangi olaylar ve motor ayarı için
   decision: EngineDecision | null;
   layout: number[][];
   layoutAfter: number;
@@ -77,23 +79,44 @@ export function GameScreen({ session, settings, onChange, onSettings, onExit, ca
   const [picked, setPicked] = useState<number | null>(null);
   const [advice, setAdvice] = useState<Advice | null>(null);
   const inputAt = useRef(0); // son olay girişinin zamanı (giriş → karar ekranı süresi için)
+  // Karar beklenirken JS'in en uzun bekleyişi (ADR 0013): 16 ms'lik zamanlayıcının gecikmesi.
+  const probe = useRef<{ probe: LagProbe; id: ReturnType<typeof setInterval> } | null>(null);
+  const [lag, setLag] = useState<{ key: string; ms: number } | null>(null);
+  const [runner] = useState(() => new DecisionRunner<AnalyzeResult>());
+  const [waiting, setWaiting] = useState(0); // onay bekleyen kamera olayı
 
   const n = session.events.length;
   const state = analysis.ok ? analysis.state : null;
   const myTurn = state !== null && state.turnSeat === ME && state.phase !== 'finished';
-  const current = advice && advice.n === n ? advice : null;
+  // Anahtar olayların içeriğinden: geri alıp aynı sayıda başka olay girilince eski karar kullanılmasın.
+  const key = `${flattenEvents(session.events).join()}|${settings.mode}|${settings.budgetMs}`;
+  const current = advice && advice.key === key ? advice : null;
   const thinking = myTurn && !current;
 
-  const decide = useEffectEvent(() => {
-    const r = analyzeTable(session.setup, session.events, settings.mode);
+  // Karar teslim edildi: bir tick sonra ölçer durur.
+  function finishProbe(at: string) {
+    const p = probe.current;
+    if (!p) return;
+    probe.current = null;
+    setTimeout(() => {
+      p.probe.tick(performance.now());
+      clearInterval(p.id);
+      setLag({ key: at, ms: Math.round(p.probe.maxLagMs) });
+    }, 0);
+  }
+
+  // Yalnız istenen durum hâlâ ekrandaysa çağrılır; session ve settings günceldir.
+  const deliver = useEffectEvent((d: Delivery<AnalyzeResult>) => {
     // Yalnız bir olay girişinin ardından gelen karar ölçülür (ayar değişince yeniden hesap ölçülmez).
     const screenMs = inputAt.current > 0 ? performance.now() - inputAt.current : 0;
     inputAt.current = 0;
+    finishProbe(key);
+    const r: AnalyzeResult = d.ok ? d.value : { ok: false, error: d.error, index: -2 };
     if (!r.ok) {
-      setAdvice({ n, decision: null, layout: [], layoutAfter: -1, screenMs, error: r.error });
+      setAdvice({ key, decision: null, layout: [], layoutAfter: -1, screenMs, error: r.error });
       return;
     }
-    setAdvice({ n, decision: r.decision, layout: r.layout, layoutAfter: r.layoutAfter, screenMs });
+    setAdvice({ key, decision: r.decision, layout: r.layout, layoutAfter: r.layoutAfter, screenMs });
     if (!r.decision) return;
     onChange(
       recordAdvice(session, {
@@ -105,18 +128,37 @@ export function GameScreen({ session, settings, onChange, onSettings, onExit, ca
         screenMs: screenMs > 0 ? screenMs : undefined,
       }),
     );
-    if (settings.sound) {
+    if (settings.sound && waiting === 0) {
       Speech.stop();
       Speech.speak(speechText(r.decision), { language: 'tr-TR' });
     }
   });
 
+  const request = useEffectEvent((live: () => boolean) => {
+    const { mode, budgetMs } = settings;
+    runner.request(
+      key,
+      () => decideTable(session.setup, session.events, mode, budgetMs),
+      (d) => {
+        if (live()) deliver(d);
+      },
+    );
+  });
+
   useEffect(() => {
     if (!myTurn) return;
-    // Bir kare bekle: "hesaplanıyor" ekrana çizilsin (V3 JS iş parçacığını bütçe boyunca tutar).
-    const id = setTimeout(decide, 16);
-    return () => clearTimeout(id);
-  }, [n, myTurn, settings.mode]);
+    let live = true;
+    const lp = new LagProbe(16);
+    lp.tick(performance.now());
+    const tick = setInterval(() => lp.tick(performance.now()), 16);
+    probe.current = { probe: lp, id: tick };
+    request(() => live);
+    return () => {
+      live = false;
+      clearInterval(tick);
+      if (probe.current?.id === tick) probe.current = null;
+    };
+  }, [key, myTurn]);
 
   // Sıra bana geçtiğinde bir kez titreşim (ADR 0012 §4).
   const wasMyTurn = useRef(myTurn);
@@ -128,6 +170,8 @@ export function GameScreen({ session, settings, onChange, onSettings, onExit, ca
   // Kameranın masa durumu oturumdan yeniden kurulur (elle giriş, geri alma, kabul edilmeyen olay).
   function resyncCamera(events: readonly Omit<TableEvent, 'at'>[]) {
     camera?.pipeline.start(session.setup.startingSeat, session.setup.hand, events);
+    camera?.review.dropWaiting();
+    setWaiting(0);
   }
 
   function commit(ev: Omit<TableEvent, 'at'>, kind: WinKind = 'normal') {
@@ -189,7 +233,7 @@ export function GameScreen({ session, settings, onChange, onSettings, onExit, ca
   const layout = current?.layout.length ? current.layout : analysis.layout;
   const layoutAfter = current?.layout.length ? current.layoutAfter : -1;
   const last = n > 0 ? session.events[n - 1] : null;
-  const guide = guideFor(state, current?.decision ?? null);
+  const guide = guideFor(state, current?.decision ?? null, current?.error, waiting);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -200,6 +244,7 @@ export function GameScreen({ session, settings, onChange, onSettings, onExit, ca
           camera={camera}
           okey={state.okey}
           onEvents={commitCamera}
+          onWaiting={setWaiting}
           guide={guide}
           layout={analysis.layout}
           myTurn={myTurn}
@@ -209,8 +254,14 @@ export function GameScreen({ session, settings, onChange, onSettings, onExit, ca
 
       {state.phase === 'finished' ? (
         <ResultCard session={session} state={state} />
+      ) : waiting > 0 ? (
+        // Masa durumu eski: hamle önerisi gösterilmez (bant soruya yönlendirir).
+        <View style={[styles.card, styles.decision]}>
+          <Text style={styles.decisionLabel}>ÖNERİ</Text>
+          <Text style={styles.onFelt}>Kameranın sorusu cevaplanınca öneri gelir.</Text>
+        </View>
       ) : myTurn ? (
-        <DecisionCard advice={current} thinking={thinking} settings={settings} />
+        <DecisionCard advice={current} thinking={thinking} settings={settings} lagMs={lag?.key === key ? lag.ms : null} />
       ) : null}
 
       <View style={styles.card}>
@@ -352,7 +403,17 @@ function Opponents({ state }: { state: TableState }) {
   );
 }
 
-function DecisionCard({ advice, thinking, settings }: { advice: Advice | null; thinking: boolean; settings: Settings }) {
+function DecisionCard({
+  advice,
+  thinking,
+  settings,
+  lagMs,
+}: {
+  advice: Advice | null;
+  thinking: boolean;
+  settings: Settings;
+  lagMs: number | null;
+}) {
   const [why, setWhy] = useState(false);
   if (thinking || !advice) {
     return (
@@ -380,7 +441,7 @@ function DecisionCard({ advice, thinking, settings }: { advice: Advice | null; t
           {actionText(d.action)}
         </Text>
       </View>
-      <Button title={why ? 'Gizle' : 'Neden?'} kind="ghost" onPress={() => setWhy(!why)} testID="why" />
+      <Button title={why ? 'Gizle' : 'Neden?'} kind="ghostLight" onPress={() => setWhy(!why)} testID="why" />
       {why ? (
         <>
           <Text style={styles.reason}>{reasonText(d)}</Text>
@@ -393,6 +454,7 @@ function DecisionCard({ advice, thinking, settings }: { advice: Advice | null; t
           <Text style={styles.tinyLight} testID="decision-timing">
             {d.engine.startsWith('enginev3') ? 'V3' : 'V2'} · karar {d.ms.toFixed(d.ms < 10 ? 1 : 0)} ms
             {advice.screenMs > 0 ? ` · girişten ekrana ${Math.round(advice.screenMs)} ms` : ''}
+            {lagMs !== null ? ` · arayüz en çok ${lagMs} ms bekledi` : ''}
           </Text>
         </>
       ) : null}

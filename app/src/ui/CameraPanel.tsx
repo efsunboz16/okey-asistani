@@ -11,6 +11,7 @@ import { type Target, targetsFor } from '../guide/targets';
 import { tileQuestion } from '../model/tiles';
 import { correctionPath, saveCorrectionLabel, type ObservationLog } from '../storage/files';
 import type { VisionPipeline } from '../vision/pipeline';
+import { fromActiveSource } from '../vision/replay';
 import type { ReviewQueue } from '../vision/review';
 import { panelHeight } from '../vision/frame';
 import type { Box } from '../vision/observation';
@@ -35,6 +36,8 @@ interface Props {
   camera: CameraSession;
   okey?: number;
   onEvents: (events: GameEvent[]) => void;
+  /** Onay bekleyen olay sayısı değişti (bekleyen varken masa durumu eskidir). */
+  onWaiting: (count: number) => void;
   /** Yönlendirme (Faz 11): talimat, motorun dizilimi, sıra bende mi. */
   guide: Guide | null;
   layout: number[][];
@@ -50,7 +53,7 @@ interface GuideView {
 
 const EMPTY_VIEW: GuideView = { targets: [], moves: [], boxes: new Map(), rows: [[], []] };
 
-export function CameraPanel({ camera, okey, onEvents, guide, layout, myTurn }: Props) {
+export function CameraPanel({ camera, okey, onEvents, onWaiting, guide, layout, myTurn }: Props) {
   const source = camera.replay ?? null;
   const { width } = useWindowDimensions();
   const w = width - 32;
@@ -66,6 +69,7 @@ export function CameraPanel({ camera, okey, onEvents, guide, layout, myTurn }: P
   const { pipeline, review } = camera;
 
   function onObservation(o: NativeObservation) {
+    if (!fromActiveSource(o, source !== null)) return;
     if (!frame || frame.w !== o.w || frame.h !== o.h) setFrame({ w: o.w, h: o.h });
     camera.log?.append(o);
     const r = pipeline.push(o);
@@ -87,6 +91,7 @@ export function CameraPanel({ camera, okey, onEvents, guide, layout, myTurn }: P
     if (!r.accepted && r.events.length === 0 && r.cards.length === 0) return;
     const ready = review.push(r);
     if (ready.length) onEvents(ready);
+    onWaiting(review.waiting.length);
     setTick((x) => x + 1);
   }
 
@@ -107,6 +112,7 @@ export function CameraPanel({ camera, okey, onEvents, guide, layout, myTurn }: P
     }
     setFixing(null);
     if (res.ready.length) onEvents(res.ready);
+    onWaiting(review.waiting.length);
     setTick((x) => x + 1);
   }
 
@@ -121,7 +127,11 @@ export function CameraPanel({ camera, okey, onEvents, guide, layout, myTurn }: P
           frameMs={source?.frameMs}
           startAt={source?.startAt}
           source={source?.path ?? null}
-          onReplayEnd={() => setStatus('Video bitti')}
+          onReplayEnd={() => {
+            setStatus('Video bitti');
+            setHand(false);
+            setView(EMPTY_VIEW); // kare gelmeyecek: son vurgu ekranda kalmasın
+          }}
           onObservation={(e) => onObservation(e.nativeEvent)}
           onCameraError={(e) => setError(e.nativeEvent.message)}
         />

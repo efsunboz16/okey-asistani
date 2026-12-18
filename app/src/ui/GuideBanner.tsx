@@ -22,6 +22,7 @@ const ICON: Record<Guide['kind'], string> = {
   goster: '★',
   bitti: '■',
   hata: '!',
+  cevapla: '?',
 };
 
 export function GuideBanner({ guide, large }: { guide: Guide | null; large: boolean }) {

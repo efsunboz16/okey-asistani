@@ -244,11 +244,15 @@ class OkeyCameraView(context: Context, appContext: AppContext) : ExpoView(contex
             // Eski döngünün gecikmiş kareleri yeni döngünün zamanına karışmasın (prop sırası).
             post { if (replayGen == gen) imageView.setImageBitmap(bmp) }
             val obs = per.process(Image.of(bmp), (i + k).toLong() * step)
-            post { if (replayGen == gen) onObservation(obs) }
+            post { if (replayGen == gen) onObservation(obs + mapOf("replay" to true)) }
             val due = (i + k + 1).toLong() * step
             val elapsed = SystemClock.elapsedRealtime() - t0
             if (elapsed < due) {
               Thread.sleep(due - elapsed)
+              k++
+            } else if (until > 0) {
+              // Kurulum okuması: kare atlanmaz. Algı ilk karede yavaşsa (ısınma) okuma kareleri
+              // atlanıp durma noktası geçilirdi ve el hiç okunmazdı.
               k++
             } else {
               // Geride kaldıysa ara kareler atlanır (kameradaki "en sonuncuyu tut" gibi).

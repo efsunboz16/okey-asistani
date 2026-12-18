@@ -2,6 +2,7 @@ import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { ENGINE_MODES } from '../engine';
 import { SEAT_NAMES, type Session } from '../model/session';
+import { BUDGETS } from '../model/settings';
 import type { Settings } from '../storage/files';
 import { Button } from './Button';
 import { bottomInset, colors, topInset } from './theme';
@@ -18,6 +19,8 @@ interface Props {
   onVision: () => void;
   onCamera: () => void;
 }
+
+const sn = (ms: number) => String(ms / 1000).replace('.', ',');
 
 export function HomeScreen(p: Props) {
   const u = p.unfinished;
@@ -47,7 +50,7 @@ export function HomeScreen(p: Props) {
             <Text style={styles.label}>Derin analiz (V3)</Text>
             <Text style={styles.hint}>
               {p.settings.mode === 'v3'
-                ? `${ENGINE_MODES.v3.label}: Monte Carlo araması, en çok ${ENGINE_MODES.v3.budgetMs} ms.`
+                ? `${ENGINE_MODES.v3.label}: Monte Carlo araması, en çok ${sn(p.settings.budgetMs)} sn.`
                 : `${ENGINE_MODES.v2.label}: ayarlı motor, anında.`}
             </Text>
           </View>
@@ -57,6 +60,20 @@ export function HomeScreen(p: Props) {
             testID="home-toggle-v3"
           />
         </View>
+        {p.settings.mode === 'v3' ? (
+          <View style={styles.budgets}>
+            {BUDGETS.map((b) => (
+              <View key={b} style={styles.flex}>
+                <Button
+                  title={`${sn(b)} sn`}
+                  kind={b === p.settings.budgetMs ? 'primary' : 'secondary'}
+                  onPress={() => p.onSettings({ ...p.settings, budgetMs: b })}
+                  testID={`home-budget-${b}`}
+                />
+              </View>
+            ))}
+          </View>
+        ) : null}
         <View style={styles.setting}>
           <View style={styles.flex}>
             <Text style={styles.label}>Sesli okuma</Text>
@@ -105,6 +122,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: 12, padding: 14, gap: 12, marginTop: 8 },
   cardTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
   setting: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  budgets: { flexDirection: 'row', gap: 8 },
   flex: { flex: 1 },
   label: { fontSize: 15, fontWeight: '600', color: colors.ink },
   hint: { fontSize: 12, color: colors.muted },

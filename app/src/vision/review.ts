@@ -56,6 +56,11 @@ export class ReviewQueue {
     return new Set(this.questions.flatMap((q) => (q.track === undefined ? [] : [q.track])));
   }
 
+  /** Masa durumu baştan kuruldu (elle giriş, geri alma): eski duruma ait bekleyen olaylar geçersiz. */
+  dropWaiting(): void {
+    this.waiting = [];
+  }
+
   dismiss(index: number): void {
     this.notices = this.notices.filter((_, i) => i !== index);
   }

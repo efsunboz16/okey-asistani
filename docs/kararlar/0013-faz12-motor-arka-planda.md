@@ -110,3 +110,12 @@ Hedef olmayanlar:
 - Hata raporu paylaşma.
 - 50 saha oyunu kriteri (taş takımı gerekir).
 - Mağaza yayını (kullanıcı istemiyor).
+
+## Uygulama notları (2026-12-18)
+
+- TS'te asenkron çağrının adı `decideTable`; `analyzeTable` yalnız durumu kurar ve eşzamanlı kaldı.
+- Anahtar, olay sayısı yerine olayların içeriği, motor modu ve süre bütçesidir. Geri alıp aynı sayıda
+  başka olay girilince eski sonuç böylece kullanılmaz.
+- Ölçüm telefonda değil emülatörde yapıldı; eşzamanlı sürümün bekleyişi ayrıca ölçülmedi. Sonuç:
+  [Faz 12 raporu](../raporlar/faz12.md).
+- Sürüm notu yazılmadı; README'deki faz tablosu bu işi görüyor.

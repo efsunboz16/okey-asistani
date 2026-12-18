@@ -18,6 +18,16 @@ export interface Spec extends TurboModule {
     budgetMs: number,
     threads: number,
   ): string;
+  // Faz 12 (ADR 0013): aynı hesap, ayrı iş parçacığında. JS beklemez.
+  analyzeAsync(
+    gosterge: number,
+    startingSeat: number,
+    hand: number[],
+    events: number[],
+    engine: string,
+    budgetMs: number,
+    threads: number,
+  ): Promise<string>;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('OkeyEngine');

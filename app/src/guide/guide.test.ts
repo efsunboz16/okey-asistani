@@ -84,3 +84,11 @@ test('sıra bendeyken motor hata verdiyse hata talimatı', () => {
   // Sıra başkasındaysa eski hata yok sayılır.
   assert.deepEqual(guideFor(state({ turnSeat: 1 }), null, 'x'), { kind: 'bekle', seat: 1 });
 });
+
+test('onay bekleyen olay varken hamle söylenmez: önce sorular', () => {
+  const g = guideFor(state(), decision('discard', 3), null, 2);
+  assert.deepEqual(g, { kind: 'cevapla' });
+  assert.equal(bannerText(g), 'Önce aşağıdaki soruyu cevapla');
+  assert.deepEqual(guideFor(state({ turnSeat: 1 }), null, null, 1), { kind: 'cevapla' });
+  assert.deepEqual(guideFor(state({ outcome: 'bitis' }), null, null, 1), { kind: 'bitti' });
+});
