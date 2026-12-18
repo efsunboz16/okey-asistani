@@ -5,7 +5,8 @@
 - **Plan:** [docs/superpowers/plans/2026-12-17-faz12-kapanis.md](../superpowers/plans/2026-12-17-faz12-kapanis.md)
 
 Uygulama kişisel kullanım için bitirildi; mağazaya konmayacak. Bu fazın denemeleri emülatörde ve
-yapay oyun videosuyla yapıldı. **Son sürüm telefona kurulmadı, gerçek taşla hiç denenmedi.**
+yapay oyun videosuyla yapıldı. Son sürüm aynı gün telefona (Poco X6 Pro) kuruldu; orada yalnız video
+tekrarının kurulum okuması denendi. **Gerçek taşla hiç denenmedi.**
 
 ## Yapılanlar
 
@@ -47,7 +48,10 @@ ayrıca ölçülmedi. 7 karar az bir örnek ve telefonda ölçüm yok.
 Faz 11'de telefonda üç kez video tekrarının kurulum okuması boş kalmıştı. Koda göre olası neden:
 canlı kameradan geç gelen bir kare, video başladıktan sonra işleniyor. Canlı karenin saati videonunkinden
 çok ileride olduğu için ekran bir daha yenilenmiyor. Kareler artık kaynağıyla işaretleniyor ve öteki
-kaynağın kareleri atılıyor. Hata doğrudan yeniden üretilemedi; düzeltme telefonda doğrulanmadı.
+kaynağın kareleri atılıyor. Hata doğrudan yeniden üretilemedi.
+
+Son sürümde kullanıcı telefonda video tekrarını denedi ve 15 taş okundu. Önceki üç deneme boş kalmıştı.
+Tek deneme olduğu için sorunun tamamen bittiği kesin değil.
 
 ## Denetimler
 
@@ -58,6 +62,6 @@ kaynağın kareleri atılıyor. Hata doğrudan yeniden üretilemedi; düzeltme t
 ## Açık kalanlar
 
 - Gerçek taşla deneme, 50 oyunluk saha testi ve 5 kullanıcı denemesi (taş takımı yok).
-- Son sürümün telefonda denenmesi ve gecikmenin orada ölçülmesi.
+- Son sürümle telefonda baştan sona oyun ve gecikmenin orada ölçülmesi.
 - Kamera çok soru soruyor. En büyük iyileştirme, gerçek Okey taşı fotoğraflarıyla eğitim olur.
 - Yapılmayanlar: düşük güç modu, kural profili seçimi, hata raporu paylaşma, ikinci ekran, iOS.

@@ -166,5 +166,5 @@ Raporun ilk hâlinde iki yanlış vardı:
 - İkinci videoda bandın "Bekle"de kaldığı yazıyordu; ekran görüntüsünde "Siyah 10 at" var.
 
 Faz 12'de giderilenler ([rapor](faz12.md)): yanıltıcı bant (bulgu 1), "Video tekrarı" düğmesinin yeri
-(bulgu 5), ertelenen #7 ve #8. "0 taş" okumasının olası nedeni de giderildi, telefonda doğrulanmadı.
+(bulgu 5), ertelenen #7 ve #8. "0 taş" okumasının olası nedeni de giderildi; son sürümde telefonda bir denemede 15 taş okundu.
 Vurgu emülatörde görüldü. Bulgu 6'daki Python testi artık geçiyor.
